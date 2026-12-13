@@ -1,0 +1,23 @@
+{
+  "name": "@xglance/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "postinstall": "wxt prepare",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@webext-core/messaging": "4.0.2",
+    "@xglance/shared": "workspace:*",
+    "altcha-lib": "2.10.0",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "wxt": "0.21.5"
+  }
+}

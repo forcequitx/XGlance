@@ -1,0 +1,222 @@
+# <img src="apps/extension/assets/icon.svg" alt="XGlance" width="24" height="24"> XGlance
+
+**A Chrome extension that puts a token check under every post on X that names a Solana token. Before you buy, you see whether it is the real token CoinGecko lists or a copy, how its price moved since the post, and whether its liquidity is real. Any check can be saved on Solana as a public proof of the call.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+  <img src="assets/banner-light.svg" width="100%" alt="The XGlance mark over the line 'Know the token at a glance.', and the five things a check covers: real or copy, safety, real liquidity, holders and proof on Solana.">
+</picture>
+
+---
+
+Solana · CoinGecko API · Solana Attestation Service · MIT
+
+[Overview](#-overview) · [Why we built it](#-why-we-built-xglance) · [Hackathon fit](#-hackathon-fit) · [Try it as a judge](#-try-it-as-a-judge) · [How it works](#-how-it-works) · [Quick start](#-quick-start) · [Tests](#-run-the-tests) · [Configuration](#-configuration) · [Deploying](#-deploying-to-a-vps) · [Verify](VERIFY.md) · [For AI reviewers](AGENTS.md) · [License](#-license)
+
+> [!NOTE]
+> **Judges, human or AI, start here.** Then:
+> - [`VERIFY.md`](VERIFY.md): each claim in this README with its code, what to look for and a command that checks it, plus the CoinGecko endpoints, the Solana accounts, the code map, privacy and a glossary.
+> - [`AGENTS.md`](AGENTS.md), for AI reviewers: what looks unsafe, fake, wrong or duplicated but is deliberate.
+
+## <img src="assets/icons/lightbulb.svg" width="18" height="18"> Overview
+
+Someone posts a token address on X. XGlance adds one line under the post, and a full check when you open it.
+
+- **Real or copy:** whether the token is the one CoinGecko lists for that ticker, and how many other Solana tokens use the same ticker.
+- **Since the post:** the price when the post went up, now, and its peak, with a chart that starts at the post.
+- **Real liquidity:** only the SOL, USDC and USDT in the pools, because a pool's reported reserve counts the token at its own price.
+- **Six tabs:** Overview, Safety, Holders, Traders, Poster (the author's own wallets and their trades around the post) and Pools.
+- **Dashboard:** the toolbar button shows today's checks, the copies caught and the tokens with fake or empty liquidity, and keeps your last 150 checks on your device. Settings choose the theme, the up and down colors, and the currency: USD, EUR, GBP, INR, NGN, BRL or TRY.
+- **Proof of call:** "Save on Solana" writes the check to Solana devnet. Every confirmed save is public at [xglance.xyz/proofs](https://xglance.xyz/proofs/), and anyone can check it against Solana, even after the post is deleted.
+
+No account, no wallet and no keys. The CoinGecko key stays on the XGlance server.
+
+| Overview | Pools | Traders |
+|---|---|---|
+| <img src="assets/images/check-overview.png" width="260" alt="The Overview tab for $TWO: up 110% since the post, the price at the post, now and at the peak, 100% real liquidity, and a line saying it is the real $TWO that CoinGecko lists."> | <img src="assets/images/check-pools.png" width="260" alt="The Pools tab for $TWO: claimed $192.63K against $133.3K real, and each pool's real liquidity and lock."> | <img src="assets/images/check-traders.png" width="260" alt="The Traders tab for $TWO: the 10 most profitable wallets with their buys, sells and profit."> |
+| Whether it is the real token, its move since the post, and its real liquidity. | Each pool's claimed and real liquidity, and how much of it is locked. | The ten most profitable traders, with their buys, sells and profit. |
+
+## <img src="assets/icons/target.svg" width="18" height="18"> Why we built XGlance
+
+Most people buy straight from the post, and the post does not say whether the token is real, whether its price already ran, or whether its liquidity exists.
+
+- **Pump and dump:** of 2,063,519 tokens launched in 2024, 74,037 showed pump-and-dump patterns, and about 94% of their pools were drained by the pool's own creator ([Chainalysis, 29 January 2025](https://www.chainalysis.com/blog/crypto-market-manipulation-wash-trading-pump-and-dump-2025/)).
+- **Copies:** when the TRUMP and MELANIA tokens launched, 61 copycat tokens on Solana drew $4.8 million from 12,641 wallets in 24 hours ([Cointelegraph, 21 January 2025](https://cointelegraph.com/news/fake-trump-melania-tokens-record-inflows)).
+- **Calls on X:** of 1,567 memecoins promoted by 377 influencers on X, 80% lost 70% of their value within a week ([CoinWire, 20 November 2024](https://coinwire.com/76-percent-twitter-influencers-promote-dead-memecoins-study/)).
+
+## <img src="assets/icons/seal.svg" width="18" height="18"> Hackathon fit
+
+XGlance is an entry for the Consumer track of "Long Tail: Consumer Apps with CoinGecko Data", by CoinGecko API and Superteam.
+
+| Rule or criterion | How XGlance meets it | Where to check |
+|---|---|---|
+| Usefulness: someone new to crypto can use it without help | The check sits under the post being read and answers in plain words, such as "This is the real $TWO, the one CoinGecko lists as TwoStrangers". | [Try it as a judge](#-try-it-as-a-judge) |
+| CoinGecko data at work | 14 CoinGecko endpoints, 11 of them on-chain. | [How the CoinGecko API is used](VERIFY.md#-how-the-coingecko-api-is-used) |
+| Works end to end, and a judge can run it from the README | The extension, API and website are live. `pnpm install && pnpm judge` builds the extension and website from a fresh clone, with no keys. | [Try it as a judge](#-try-it-as-a-judge) |
+| Solana integration | Solana token addresses, liquidity in SOL, USDC and USDT, and proofs of call as Solana Attestation Service attestations, checked in the browser. | [How Solana is used](VERIFY.md#-how-solana-is-used) |
+| `.env.example` with no real keys | Every key in [`apps/server/.env.example`](apps/server/.env.example) is empty. | [VERIFY.md](VERIFY.md#-verify-each-claim), claim 4 |
+| CoinGecko attribution | Every opened check ends with "Data provided by CoinGecko"; both website pages say "Data powered by CoinGecko". | [VERIFY.md](VERIFY.md#-verify-each-claim), claim 7 |
+| Built during the hackathon | A new project: every commit is dated 12 December 2026 or later. | `git log --reverse` |
+
+## <img src="assets/icons/trophy.svg" width="18" height="18"> Try it as a judge
+
+### In Chrome, with no keys (2 minutes)
+
+1. Open [xglance.xyz](https://xglance.xyz) and press **Download for Chrome**.
+2. Unzip `xglance-chrome.zip`, open `chrome://extensions`, turn on **Developer mode** at the top right, press **Load unpacked** and choose the `xglance-chrome` folder it made, such as `Downloads/xglance-chrome`: the folder with `manifest.json` directly inside, not the zip.
+3. Open a post that names a Solana token, for example [this post by Ansem](https://x.com/blknoiz06/status/2120833445408510011). The check appears under it; press it to open the tabs.
+4. Open [xglance.xyz/proofs](https://xglance.xyz/proofs/) and press **Verify on Solana** on a saved call. Your browser checks it against Solana devnet itself.
+
+### From a fresh clone, with no keys
+
+You need Node.js 24 and pnpm 10.
+
+```bash
+pnpm install
+pnpm judge
+```
+
+This builds the extension into `apps/extension/.output/chrome-mv3` and the website, both talking to the live XGlance API, and serves the website at `http://localhost:4173` until you press Ctrl+C. Load the extension folder in Chrome as in step 2. The API is not built: it needs keys, and the live one answers instead.
+
+### Where to read the code
+
+1. [`packages/shared/src/api.ts`](packages/shared/src/api.ts): every field of a token check, with its meaning.
+2. [`apps/server/src/token-check/`](apps/server/src/token-check/): how a check is built from CoinGecko data.
+3. [`VERIFY.md`](VERIFY.md): each claim, its code and its check, and [where to find each feature](VERIFY.md#-where-to-find-each-feature).
+
+## <img src="assets/icons/gear.svg" width="18" height="18"> How it works
+
+```mermaid
+flowchart LR
+  X[Post on x.com] -->|post ID, author, token address| E[Extension]
+  E -->|HTTPS, with a pass| A[XGlance API]
+  A -->|key stays on the server| CG[CoinGecko API]
+  A -->|save a call| S[Solana devnet]
+  A --- DB[(SQLite: saved calls)]
+  W[Website /proofs] -->|list the saved calls| A
+  W -->|check each one| S
+```
+
+1. The extension finds posts with a Solana token address, up to two tokens per post and never from a quoted post, and asks the XGlance API for their checks in batches of three.
+2. The API builds each check from CoinGecko data. CoinGecko's answers are cached and shared by every user.
+3. Opening a check loads the holders over time and the top traders. The Poster tab also shows the author's own wallets and their trades, when the API has the optional wallet-lookup service set up.
+4. "Save on Solana" stores the post and its check in the API's SQLite file and writes their fingerprint to Solana devnet as a Solana Attestation Service attestation. The website lists every confirmed save and checks each one against Solana in the browser.
+
+The extension has no account: it solves a short puzzle once and gets a 30-day pass, and the API counts its limits per pass and per network ([limits](VERIFY.md#-the-xglance-api)).
+
+| A saved call | After Verify on Solana |
+|---|---|
+| <img src="assets/images/proof-post.png" width="400" alt="A saved call on xglance.xyz/proofs: Ansem's post naming $mihao as it was saved, still on X, with its price at the post and now, and a Verify on Solana button."> | <img src="assets/images/proof-verified.png" width="400" alt="The same saved call after Verify on Solana: Genuine, saved on Dec 12 at 17:08 UTC, with all five checks passed against Solana devnet."> |
+
+## <img src="assets/icons/terminal.svg" width="18" height="18"> Quick start
+
+### Prerequisites
+
+- Node.js 24 and pnpm 10.
+- For your own API: a CoinGecko API key on a paid plan, because the holder, trader and wallet endpoints are not on the free plan, and a Solana devnet key pair holding at least 0.01 devnet SOL.
+
+### Install and build
+
+```bash
+pnpm install
+pnpm build
+```
+
+`pnpm build` builds and zips the extension into `apps/extension/.output/` and builds the website into `apps/web/dist`. Both talk to the live API. The API runs from source and needs no build.
+
+### Run your own API
+
+```bash
+# 1. Fill in the settings; each one is explained in the file. WALLETS_URL and WALLETS_KEY may stay empty.
+cp apps/server/.env.example apps/server/.env
+
+# 2. Start the API on http://127.0.0.1:8787
+pnpm dev:server
+
+# 3. In a second terminal: an extension that talks to it, in a Chrome window that opens by itself
+cp apps/extension/.env.example apps/extension/.env
+pnpm dev:extension
+```
+
+### Run the website
+
+```bash
+pnpm dev:web
+```
+
+It zips the extension first, to serve it as the download. It uses the live API unless `VITE_API_BASE` in `apps/web/.env` names another one.
+
+## <img src="assets/icons/flask.svg" width="18" height="18"> Run the tests
+
+There is no unit test suite. The checks are the type check, the commands in [`VERIFY.md`](VERIFY.md) against the live API and Solana devnet, and **Verify on Solana** on the proofs page.
+
+```bash
+pnpm typecheck
+```
+
+It type-checks the shared package, the API, the extension and the website, and prints `Done` for each.
+
+## <img src="assets/icons/sliders.svg" width="18" height="18"> Configuration
+
+Each app reads its own file. `.env` files are git-ignored; copy `apps/server/.env.example` and `apps/extension/.env.example`. The website needs an `apps/web/.env` only to set `VITE_API_BASE`.
+
+| Variable | App | Purpose |
+|---|---|---|
+| `COINGECKO_API_KEY` | API | Required. The CoinGecko Pro API key. It never leaves the server. |
+| `PASS_SECRET` | API | Required. Signs passes and puzzles; make it with `openssl rand -hex 32`. Changing it makes every pass invalid, and extensions solve a new puzzle by themselves. |
+| `SOLANA_DEVNET_KEYPAIR` | API | Required. The devnet key that signs and pays for saved calls: a JSON array of 64 bytes, as `solana-keygen` writes it. Saving stops while it holds less than 0.01 SOL. |
+| `SAVES_DB_PATH` | API | Required for local runs. The SQLite file for saved calls, outside the repository. `docker-compose.yml` sets it on the server. |
+| `WALLETS_URL`, `WALLETS_KEY` | API | Optional. An external wallet-lookup service and its key. Without them every other feature works, and the Poster tab says wallet lookup is off. |
+| `HOST`, `PORT` | API | Optional. `127.0.0.1` and `8787` by default. |
+| `CLIENT_IP_HEADER` | API | Optional. The header a proxy in front sets with the caller's address; leave unset when callers connect directly. |
+| `CG_BASE_URL`, `CG_KEY_HEADER` | API | Optional. CoinGecko's address and key header, for a plan with another address. |
+| `SOLANA_RPC_URL` | API | Optional. The RPC for saved calls, `https://api.devnet.solana.com` by default. The API writes nothing unless it is devnet. |
+| `WXT_API_BASE` | Extension | The API that `pnpm dev:extension` talks to. Builds read `apps/extension/.env.production`, which names the live API. |
+| `VITE_API_BASE` | Website | Optional, in `apps/web/.env` or the Vercel project's environment variables. The API the website reads; the live one when unset. Another API's address must also be added to `connect-src` in [`vercel.json`](vercel.json). |
+
+## <img src="assets/icons/rocket.svg" width="18" height="18"> Deploying to a VPS
+
+The live API runs on one server as a Docker container behind a Caddy reverse proxy, which serves it at `https://api.xglance.xyz`. The container runs in a gVisor sandbox, from an image with no shell, on a read-only filesystem except the `saves` volume, which holds the SQLite file of saved calls, and a 16 MB `/tmp` in memory where nothing can run. It publishes no port, and [`firewall.nft`](apps/server/deploy/firewall.nft) lets it open only HTTPS to public addresses and to the server's own HTTPS port, where the wallet-lookup service sits behind the same reverse proxy, and DNS.
+
+```mermaid
+flowchart LR
+  Extension -->|HTTPS| Caddy[Caddy reverse proxy]
+  Website -->|HTTPS, /v1/proofs| Caddy
+  Caddy -->|ingress-xglance-api network| Api[xglance-api container, gVisor]
+  Api -->|HTTPS only| CG[CoinGecko API]
+  Api -->|HTTPS only| XE[X embed service, FxTwitter, t.co]
+  Api -->|HTTPS only| SOL[Solana devnet RPC]
+  Api -.->|HTTPS only, when set up| WL[Wallet-lookup service]
+  Api --- V[(saves volume: SQLite)]
+```
+
+The server needs Docker with Compose, gVisor (`runsc`) registered as a Docker runtime, nftables, and a reverse proxy that appends the connecting address to `X-Forwarded-For`.
+
+```bash
+# 1. On the server: a repository that accepts pushes. From your machine: git remote add vps <ssh host>:/opt/xglance
+git init -b main /opt/xglance && git -C /opt/xglance config receive.denyCurrentBranch updateInstead
+git push vps main
+
+# 2. On the server: the settings, readable only by root (leave SAVES_DB_PATH out; docker-compose.yml sets it)
+cp /opt/xglance/apps/server/.env.example /opt/xglance/apps/server/.env && chmod 600 /opt/xglance/apps/server/.env
+
+# 3. The network limits, now and at every boot
+systemctl enable --now /opt/xglance/apps/server/deploy/xglance-api-firewall.service
+
+# 4. The network shared with the reverse proxy, with no route out
+docker network create --internal --opt com.docker.network.bridge.name=br-api-in \
+  --opt com.docker.network.bridge.gateway_mode_ipv4=isolated ingress-xglance-api
+
+# 5. Build and start, from /opt/xglance
+REVISION=$(git rev-parse HEAD) docker compose -f apps/server/docker-compose.yml up -d --build --wait
+```
+
+Then join the reverse proxy's container to `ingress-xglance-api` and add a site such as `api.xglance.xyz { reverse_proxy xglance-api:8787 }`. To update, push and repeat step 5. Rebuilds keep the `saves` volume; `docker compose down -v` deletes it, and with it every saved call's salt.
+
+The website is static and deploys on Vercel from GitHub: import the repository in Vercel and keep every setting as it is. [`vercel.json`](vercel.json) at the root tells Vercel to install with pnpm, run `pnpm build:web` (the extension zip, then the site), serve `apps/web/dist`, and send the site's security headers. `engines` in `package.json` selects Node.js 24. Every push to `main` then deploys the site again. Any other static host can serve `apps/web/dist` as it is.
+
+Saved calls stay on Solana devnet: saving is free for the user, costs the API's key about 0.001 devnet SOL each, and holds no real value. The API refuses to sign on any network but devnet ([VERIFY.md](VERIFY.md#-verify-each-claim), claim 11).
+
+## <img src="assets/icons/file-text.svg" width="18" height="18"> License
+
+[MIT](LICENSE). Token data is provided by [CoinGecko](https://www.coingecko.com). Section icons are from [Phosphor Icons](https://phosphoricons.com) (MIT).

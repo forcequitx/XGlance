@@ -1,0 +1,74 @@
+# The XGlance API on a VPS. HTTPS and its hostname belong to the server's shared ingress, which reaches this container as
+# xglance-api:8787 over the ingress-xglance-api network. Settings come from apps/server/.env (README.md, "Deploying to a VPS").
+name: xglance-api
+
+services:
+  xglance-api:
+    image: xglance-api
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+      args:
+        # The commit the image is built from, kept as a label on the image.
+        REVISION: ${REVISION:-unknown}
+    # gVisor: the container talks to a sandbox kernel in user space, not to the VPS's own kernel.
+    runtime: runsc
+    # Starts again after a crash and after a server reboot.
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    # The container's own address, port, proxy header and saved-posts file, the same on every server.
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      CLIENT_IP_HEADER: x-forwarded-for
+      SAVES_DB_PATH: /data/saves.sqlite
+    # No published port: only the ingress can reach the API. deploy/firewall.nft limits what the API can reach itself.
+    networks: [ingress, egress]
+    volumes:
+      - ./deploy/resolv.conf:/etc/resolv.conf:ro
+      # Saved posts; the rest of the container's files are read-only. It outlives rebuilds; `docker compose down -v` deletes it.
+      - saves:/data
+    healthcheck:
+      test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:8787/health', { signal: AbortSignal.timeout(3000) }).then((res) => process.exit(res.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
+    cpu_shares: 512
+    pids_limit: 128
+    ulimits:
+      nofile: 4096
+      core: 0
+    security_opt:
+      - no-new-privileges=true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=16m
+    # Longer than the 10 seconds the server gives running requests to finish.
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# The bridge names are fixed because deploy/firewall.nft matches them.
+networks:
+  # Shared with the ingress project only; created once by hand (README.md, "Deploying to a VPS", step 4) without a route out or to the server.
+  ingress:
+    name: ingress-xglance-api
+    external: true
+  # The way out to CoinGecko, X's embed service and link shortener (t.co), FxTwitter, Solana devnet and the wallet-lookup API.
+  egress:
+    driver_opts:
+      com.docker.network.bridge.name: br-api-out
+      com.docker.network.bridge.enable_icc: "false"
+
+volumes:
+  saves:

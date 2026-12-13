@@ -1,0 +1,222 @@
+/** GeckoTerminal (onchain) endpoints of the CoinGecko API, typed to the fields XGlance reads. The last argument of each `cg.get`
+call is how long its answer is cached, in seconds. */
+import type { HolderPoint } from '@xglance/shared/api';
+
+import { DAY_S, HOUR_S, MINUTE_S, nowSeconds, parseUnixSeconds } from '../time.ts';
+import type { CoinGecko } from './client.ts';
+import { parseNumber } from './parse.ts';
+
+interface ResourceRef {
+  data: { id: string } | null;
+}
+
+interface Resource<A, R = Record<string, ResourceRef>> {
+  id: string;
+  type: string;
+  attributes: A;
+  relationships?: R;
+}
+
+interface PoolAttributes {
+  address: string;
+  name: string;
+  reserve_in_usd: string | null;
+  base_token_liquidity_usd?: string | null;
+  quote_token_liquidity_usd?: string | null;
+  pool_created_at: string | null;
+  /** Only in the pool endpoints, not in a token's top pools: a percentage as a string, updated daily, or null when not known. */
+  locked_liquidity_percentage?: string | null;
+  /** Only in the pool endpoints, and only for a pool on a launchpad's bonding curve. */
+  launchpad_details?: { graduation_percentage: number | null; completed: boolean } | null;
+}
+
+export type PoolResource = Resource<PoolAttributes, { base_token?: ResourceRef; quote_token?: ResourceRef; dex?: ResourceRef }>;
+
+export interface PoolList {
+  data: PoolResource[];
+}
+
+export interface TokenData {
+  data: Resource<{
+    address: string;
+    name: string;
+    symbol: string;
+    image_url: string | null;
+    coingecko_coin_id: string | null;
+    price_usd: string | null;
+    normalized_total_supply?: string | null;
+  }>;
+  included?: PoolResource[];
+}
+
+export interface TokenInfo {
+  data: Resource<{
+    coingecko_coin_id: string | null;
+    gt_score?: number | null;
+    image_url: string | null;
+    mint_authority: string | null;
+    freeze_authority: string | null;
+    /** Documented as a boolean or a string such as "yes", "no" or "unknown". */
+    is_honeypot?: boolean | string | null;
+    developer_holding_percentage: string | null;
+    holders?: {
+      count: number | null;
+      distribution_percentage: { top_10?: string; '11_20'?: string; '21_40'?: string; rest?: string } | null;
+      last_updated?: string | null;
+    } | null;
+  }>;
+}
+
+interface TopHolderList {
+  data: { attributes: { holders: Array<{ address: string; label: string | null; amount: string | null; percentage: string | null }> } };
+}
+
+interface TopTraderList {
+  data: {
+    attributes: {
+      traders: Array<{ address: string; realized_pnl_usd: string | null; unrealized_pnl_usd: string | null; total_buy_count: number | null; total_sell_count: number | null }>;
+    };
+  };
+}
+
+interface HoldersChart {
+  data: { attributes: { token_holders_list: Array<[string, number]> } };
+}
+
+interface TradeList {
+  data: Array<{
+    attributes: {
+      block_timestamp: string;
+      from_token_address: string;
+      to_token_address: string;
+      price_from_in_usd: string | null;
+      price_to_in_usd: string | null;
+    };
+  }>;
+}
+
+/** One trade of a wallet; token amounts are in whole tokens. */
+export interface WalletTradeAttributes {
+  block_timestamp: string;
+  from_token_address: string;
+  to_token_address: string;
+  from_token_amount: string | null;
+  to_token_amount: string | null;
+  volume_in_usd: string | null;
+}
+
+interface WalletTradeList {
+  data: Array<{ id: string; attributes: WalletTradeAttributes }>;
+  meta?: { next_cursor?: string | null };
+}
+
+interface OhlcvList {
+  /** [time, open, high, low, close, volume] */
+  data: { attributes: { ohlcv_list: Array<[number, number, number, number, number, number]> } };
+}
+
+interface PoolSearch {
+  data: PoolResource[];
+  included?: Array<Resource<{ symbol: string }>>;
+}
+
+interface TokenPriceList {
+  /** USD prices keyed by token address; addresses CoinGecko does not know are left out. */
+  data: { attributes: { token_prices: Record<string, string | null> } };
+}
+
+/** A trade's time and the USD price of the token asked about. */
+export interface TokenTrade {
+  at: number;
+  usd: number;
+}
+
+/** A price candle: when it opens, and its opening, highest and closing prices in USD. */
+interface Candle {
+  start: number;
+  open: number;
+  high: number;
+  close: number;
+}
+
+const SOLANA = '/onchain/networks/solana';
+
+/** A token's price and supply with its top pools; include_composition adds what each side of a pool holds, which the
+real-liquidity check needs. */
+export const tokenData = (cg: CoinGecko, mint: string) => cg.get<TokenData>(`${SOLANA}/tokens/${mint}?include=top_pools&include_composition=true`, MINUTE_S / 2);
+
+/** A token's safety flags, score, holder count and spread, and the listed coin CoinGecko links it to. */
+export const tokenInfo = (cg: CoinGecko, mint: string) => cg.get<TokenInfo>(`${SOLANA}/tokens/${mint}/info`, HOUR_S);
+
+/** Several pools in one call; addresses it does not know are left out. The one place a pool's locked liquidity and a launch
+curve's progress are reported. Locks change daily, curve progress by the minute. */
+export const poolsByAddress = (cg: CoinGecko, addresses: string[]) => cg.get<PoolList>(`${SOLANA}/pools/multi/${addresses.join(',')}`, 10 * MINUTE_S);
+
+/** USD prices of up to 100 tokens in one call, each from the token's best pool; a token without one is left out. */
+export async function tokenPrices(cg: CoinGecko, mints: string[]): Promise<Map<string, number>> {
+  const res = await cg.get<TokenPriceList>(`/onchain/simple/networks/solana/token_price/${mints.join(',')}`, MINUTE_S);
+  const prices = new Map<string, number>();
+  for (const [mint, price] of Object.entries(res?.data.attributes.token_prices ?? {})) {
+    const usd = parseNumber(price);
+    if (usd !== null) prices.set(mint, usd);
+  }
+  return prices;
+}
+
+/** The 10 largest holders (beta); CoinGecko labels liquidity pools `LP`. */
+export const topHolders = (cg: CoinGecko, mint: string) => cg.get<TopHolderList>(`${SOLANA}/tokens/${mint}/top_holders?holders=10`, 10 * MINUTE_S);
+
+/** The 10 traders with the highest realised profit (beta). */
+export const topTraders = (cg: CoinGecko, mint: string) => cg.get<TopTraderList>(`${SOLANA}/tokens/${mint}/top_traders?traders=10`, 10 * MINUTE_S);
+
+/** Holder count history (beta), oldest first: every snapshot for 7 days, daily for 30, weekly for `max`; buckets are
+labelled at their start. */
+export async function holdersChart(cg: CoinGecko, mint: string, days: '7' | '30' | 'max'): Promise<HolderPoint[]> {
+  const res = await cg.get<HoldersChart>(`${SOLANA}/tokens/${mint}/holders_chart?days=${days}`, days === '7' ? 10 * MINUTE_S : HOUR_S);
+  return (res?.data.attributes.token_holders_list ?? [])
+    .map(([time, count]): HolderPoint => [Math.round(parseUnixSeconds(time) ?? NaN), count])
+    .filter((point) => point.every(Number.isFinite))
+    .sort((a, b) => a[0] - b[0]);
+}
+
+/** Trades of a token across all its pools in [from, to], at most `perPage`. CoinGecko answers newest first, though its docs do not
+promise an order. A window that ended over 10 minutes ago is cached for a day. */
+export async function tokenTrades(cg: CoinGecko, mint: string, from: number, to: number, perPage: number): Promise<TokenTrade[]> {
+  const settled = to < nowSeconds() - 10 * MINUTE_S;
+  const res = await cg.get<TradeList>(`${SOLANA}/tokens/${mint}/trades/range?from=${from}&to=${to}&per_page=${perPage}`, settled ? DAY_S : MINUTE_S / 2);
+  return (res?.data ?? []).flatMap(({ attributes }) => {
+    const price = attributes.to_token_address === mint ? attributes.price_to_in_usd : attributes.from_token_address === mint ? attributes.price_from_in_usd : null;
+    const at = parseUnixSeconds(attributes.block_timestamp);
+    const usd = parseNumber(price);
+    return at !== null && usd !== null && usd > 0 ? [{ at, usd }] : [];
+  });
+}
+
+/** A time as CoinGecko's docs advise for wallet trades: an ISO string in UTC to the minute, such as 2026-12-12T09:05. */
+const isoMinute = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 16);
+
+/** One page of a wallet's trades of one token in [from, to], at most 300; CoinGecko refuses a window over 30 days, and
+`meta.next_cursor` is set when more trades exist, to be passed back as `cursor` for the next page. Both times are counted in whole
+minutes. A window that ended over an hour ago is cached for a day; until then it is asked again each minute, so a trade CoinGecko
+records late still shows. */
+export function walletTrades(cg: CoinGecko, wallet: string, mint: string, from: number, to: number, cursor: string | null) {
+  const settled = to < nowSeconds() - HOUR_S;
+  const page = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+  return cg.get<WalletTradeList>(`${SOLANA}/wallets/${encodeURIComponent(wallet)}/trades?token=${mint}&from=${isoMinute(from)}&to=${isoMinute(to)}&per_page=300${page}`, settled ? DAY_S : MINUTE_S);
+}
+
+/** Candles of one pool priced for the given token, oldest first. A candle without positive prices is left out: the chart draws
+prices on a log scale. */
+export async function poolCandles(cg: CoinGecko, pool: string, mint: string, timeframe: 'minute' | 'hour' | 'day', aggregate: number, limit: number): Promise<Candle[]> {
+  const res = await cg.get<OhlcvList>(`${SOLANA}/pools/${encodeURIComponent(pool)}/ohlcv/${timeframe}?aggregate=${aggregate}&limit=${limit}&token=${mint}&currency=usd`, MINUTE_S);
+  return (res?.data.attributes.ohlcv_list ?? [])
+    .map(([start, open, high, , close]) => ({ start, open, high, close }))
+    .filter(({ open, high, close }) => open > 0 && high > 0 && close > 0)
+    .sort((a, b) => a.start - b.start);
+}
+
+/** Solana pools whose tokens match a text, at most 20. */
+export const searchPools = (cg: CoinGecko, query: string) => cg.get<PoolSearch>(`/onchain/search/pools?query=${encodeURIComponent(query)}&network=solana&include=base_token`, 10 * MINUTE_S);
+
+/** The mint inside a GeckoTerminal id such as `solana_<mint>`. */
+export const mintFromId = (id: string | undefined | null) => (id?.startsWith('solana_') ? id.slice(7) : null);

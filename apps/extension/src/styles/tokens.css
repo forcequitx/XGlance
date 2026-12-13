@@ -1,0 +1,111 @@
+/** XGlance design tokens and the small pieces shared by the popup, the welcome page and the cards on x.com. */
+.xg {
+  --font: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /** The wordmark's typeface. */
+  --wordmark-font: 'Outfit', var(--font);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1.3, 0.36, 1);
+
+  font-family: var(--font);
+  font-style: normal;
+  font-synthesis-style: none;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text);
+}
+
+.xg[data-theme='dark'] {
+  --bg: #0d0b14;
+  --mark-main: #8dc63f;
+  --mark-glance: #b9e27f;
+  /** CoinGecko's wordmark on dark backgrounds, as in its brand kit. */
+  --coingecko-wordmark: #fff;
+  --glass: rgb(255 255 255 / 0.06);
+  --glass-2: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.12);
+  --hi: rgb(255 255 255 / 0.18);
+  --line: rgb(255 255 255 / 0.1);
+  --solid: #1a1726;
+  --surface-2: #231f31;
+  --line-2: rgb(255 255 255 / 0.18);
+  --text: #f6f4ff;
+  --muted: #b1abc9;
+  --faint: #8d87a6;
+  --brand: #b4a1ff;
+  --brand-ink: #17112e;
+  --sky: #7dd3fc;
+  --pink: #f0abfc;
+  --gain: #4ade80;
+  --loss: #fb7185;
+  --warn: #fbbf24;
+}
+
+.xg[data-theme='light'] {
+  --bg: #f6f4ff;
+  --mark-main: #4f9a14;
+  --mark-glance: #8dc63f;
+  /** CoinGecko's wordmark on light backgrounds, as in its brand kit. */
+  --coingecko-wordmark: #0d1217;
+  --glass: rgb(255 255 255 / 0.62);
+  --glass-2: rgb(255 255 255 / 0.85);
+  --border: rgb(27 22 48 / 0.08);
+  --hi: rgb(255 255 255 / 0.9);
+  --line: rgb(27 22 48 / 0.1);
+  --solid: #ffffff;
+  --surface-2: #f6f4ff;
+  --line-2: rgb(27 22 48 / 0.18);
+  --text: #1b1630;
+  --muted: #5f587a;
+  --faint: #6f698a;
+  --brand: #6d4ae0;
+  --brand-ink: #ffffff;
+  --sky: #0284c7;
+  --pink: #c026d3;
+  --gain: #059669;
+  --loss: #e11d48;
+  --warn: #b45309;
+}
+
+/** Up and down colours for red-green colour blindness, when chosen in Settings. */
+.xg[data-theme='dark'][data-colors='blue-orange'] { --gain: #5aa9ff; --loss: #ff9f43; }
+.xg[data-theme='light'][data-colors='blue-orange'] { --gain: #1559ad; --loss: #934406; }
+
+.xg *,
+.xg *::before,
+.xg *::after { box-sizing: border-box; font-style: normal; }
+/** Outranks a single class, so button styles elsewhere are written as `.xg .name`. */
+.xg button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+.xg a { color: inherit; }
+.xg :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.xg .t-up { color: var(--gain); }
+.xg .t-down { color: var(--loss); }
+.xg .t-warn { color: var(--warn); }
+.xg .t-flat { color: var(--muted); }
+.xg .t-faint { color: var(--faint); }
+/** A token symbol; symbols have no length limit, so a long one ends in an ellipsis instead of pushing its row apart. */
+.xg .symbol { min-inline-size: 0; max-inline-size: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/** The wordmark: the brand name in Outfit, its first letter in the mark's colour. */
+.xg .wordmark { font-family: var(--wordmark-font); font-weight: 800; letter-spacing: -0.03em; }
+.xg .wordmark b { font-weight: inherit; color: var(--mark-main); }
+
+/** Brand mark (an eyelid with glance lines) on a tinted tile. */
+.xg .logo { display: inline-grid; place-items: center; flex: none; inline-size: 30px; block-size: 30px; border-radius: 10px; color: var(--text); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 var(--hi); }
+.xg .logo svg { inline-size: 22px; block-size: 22px; }
+.xg .logo.sm { inline-size: 22px; block-size: 22px; border-radius: 7px; }
+.xg .logo.sm svg { inline-size: 16px; block-size: 16px; }
+.xg .mark { display: block; overflow: visible; }
+
+/** Signed change: an arrow and a sign as well as colour. */
+.xg .delta { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; white-space: nowrap; }
+.xg .delta svg { inline-size: 0.9em; block-size: 0.9em; }
+.xg .delta.up { color: var(--gain); }
+.xg .delta.down { color: var(--loss); }
+.xg .delta.flat { color: var(--muted); }
+
+/** Tiny prices: the run of zeros as a lowered count in the same font, e.g. 0.0₄52. */
+.xg .zero-count { font-size: 0.7em; vertical-align: -0.25em; margin-inline: 0.04em; }
+
+/** Token logo, or its first letter in the brand colour on a tint of it. */
+.xg .token-mark { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: var(--brand); font-weight: 900; background: color-mix(in srgb, var(--brand) 18%, var(--surface-2)); }
+.xg .token-mark img { inline-size: 100%; block-size: 100%; object-fit: cover; }

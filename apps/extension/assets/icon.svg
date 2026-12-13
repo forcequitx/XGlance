@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <!-- Source of public/icon/*.png: the XGlance mark, an eyelid with three glance lines, in greens that read on light and dark toolbars. -->
+  <path d="M8 40c8-13 40-13 48 0" fill="none" stroke="#4f9a14" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="32" cy="45" r="7" fill="#4f9a14"/>
+  <path d="M32 10v9M15 16l5 7M49 16l-5 7" fill="none" stroke="#8dc63f" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,14 @@
+# Local environment files; the committed *.example files show which values are needed. The extension's .env.production holds
+# only the public API address that builds use.
+.env
+.env.*
+!.env.example
+!apps/extension/.env.production
+
+# Dependencies and build output
+node_modules/
+.output/
+.wxt/
+dist/
+.vercel/
+*.log

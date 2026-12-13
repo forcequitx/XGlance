@@ -1,0 +1,14 @@
+[Unit]
+Description=Network limits for the XGlance API container
+# Loaded before Docker starts the container, so it never runs without them after a reboot.
+Before=docker.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /opt/xglance/apps/server/deploy/firewall.nft
+ExecReload=/usr/sbin/nft -f /opt/xglance/apps/server/deploy/firewall.nft
+
+[Install]
+WantedBy=multi-user.target

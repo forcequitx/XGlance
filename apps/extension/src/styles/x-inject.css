@@ -1,0 +1,12 @@
+@import './tokens.css';
+@import './card.css';
+
+/** The shadow host XGlance adds under a post on x.com, isolated from X's styles. */
+:host {
+  all: initial;
+  display: block;
+}
+
+/** X already leaves about 12px under a post's text or media, and its action icons sit at the very top of their row, so the cards
+add no space above and 12px below: the same space on both sides. */
+.stack { display: grid; gap: 6px; margin-block: 0 12px; }

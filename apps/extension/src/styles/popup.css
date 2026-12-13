@@ -1,0 +1,182 @@
+@import './tokens.css';
+@import './card.css';
+@import './page.css';
+
+/** Chrome sizes the popup window to the page. */
+html,
+body { inline-size: 400px; block-size: 600px; overflow: hidden; }
+.xg { block-size: 100%; }
+
+/** The popup's palette: CoinGecko-style greens over the shared tokens. A filled control uses --brand-fill with
+--brand-fill-ink on it; --brand is the green for text, lines and outlines. */
+.xg[data-theme='dark'] { --bg: #0f1311; --solid: #151b17; --surface-2: #1c241f; --surface-3: #27312b; --text: #f1f7ee; --muted: #a3b0a6; --faint: #7f8c83; --line: rgb(255 255 255 / 0.08); --line-2: rgb(255 255 255 / 0.14); --brand: #8dc63f; --brand-fill: #8dc63f; --brand-fill-ink: #10200a; --gain: #8dc63f; --mascot-ray: var(--mark-glance); }
+.xg[data-theme='light'] { --bg: #ffffff; --solid: #f5f9f1; --surface-2: #ecf4e4; --surface-3: #dbe8cf; --text: #142012; --muted: #52604f; --faint: #6d7a69; --line: rgb(20 32 18 / 0.08); --line-2: rgb(20 32 18 / 0.15); --brand: #3f7a0d; --brand-fill: #8dc63f; --brand-fill-ink: #10200a; --gain: #3f7a0d; --mascot-ray: var(--mark-main); }
+/** The page itself in the popup's --bg, so it never flashes another colour before the theme is known. */
+body { background: #0f1311; }
+body:has(.xg[data-theme='light']) { background: #ffffff; }
+
+.app { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); block-size: 100%; overflow: hidden; }
+
+/** Header: the brand and Settings; on Today it also holds the intro. */
+.top { display: grid; gap: 10px; padding: 14px 16px 0; }
+.top.with-intro { padding-block-end: 16px; border-block-end: 1px solid var(--line-2); background: var(--solid); }
+.brand-row { display: flex; align-items: center; gap: 10px; }
+.brand { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-size: 20px; line-height: 1; }
+.xg .icon-button { display: grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; border: 1px solid var(--line-2); border-radius: 6px; color: var(--muted); transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out); }
+.xg .icon-button:hover { color: var(--text); border-color: var(--brand); }
+
+/** Intro: the question a reader has, the headline that answers it, and what each token check shows. */
+.intro { display: grid; justify-items: center; gap: 10px; text-align: center; }
+/** The mascot hides behind the question pill, which is opaque and above it; its hand is outlined in the pill's background. */
+.intro-ask-wrap { --mascot-size: 26px; --mascot-outline: var(--solid); position: relative; display: inline-flex; margin-block-start: 10px; isolation: isolate; }
+.intro-ask { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--brand); border-radius: 999px; font-size: 12.5px; font-weight: 800; line-height: 18px; color: var(--brand); background: var(--solid); }
+.mascot { position: absolute; z-index: 0; inset-block-start: 50%; inset-inline-end: calc(var(--mascot-size) * 0.13); inline-size: var(--mascot-size); block-size: var(--mascot-size); margin-block-start: calc(var(--mascot-size) / -2); overflow: visible; transform-origin: 30% 80%; pointer-events: none; }
+.mascot-eyes { transform-box: fill-box; transform-origin: center; }
+/** One line when it fits, otherwise balanced lines, centred. */
+.intro h1 { margin: 0; font-size: 29px; line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; }
+.intro h1 span { color: var(--brand); }
+.intro p { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
+/** Each label keeps to one line: the columns size to their labels and share the space left over. */
+.intro-facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.intro-facts li { display: grid; justify-items: center; gap: 5px; font-size: 11px; line-height: 13px; font-weight: 800; white-space: nowrap; }
+.intro-facts span { display: grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid color-mix(in srgb, var(--brand-fill) 50%, transparent); border-radius: 50%; color: var(--brand); background: var(--bg); }
+
+/** Sections: Today and Checks as a two-way switch, then the selected section, which scrolls. */
+.sections { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; }
+.section-tabs { position: relative; display: grid; grid-template-columns: repeat(2, 1fr); margin: 12px 16px 0; padding: 3px; border-radius: 8px; background: var(--surface-2); }
+.section-tabs::before { content: ''; position: absolute; inset: 3px auto 3px 3px; inline-size: calc((100% - 6px) / 2); border-radius: 6px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-2); transform: translateX(calc(var(--tab-index, 0) * 100%)); }
+.xg .section-tabs button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; block-size: 30px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.xg .section-tabs button.on { color: var(--text); }
+.section-panel,
+.settings-body { overflow-y: auto; overscroll-behavior: contain; }
+.section-panel::-webkit-scrollbar,
+.settings-body::-webkit-scrollbar { inline-size: 6px; }
+.section-panel::-webkit-scrollbar-thumb,
+.settings-body::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--line-2); }
+.section-panel::-webkit-scrollbar-button,
+.settings-body::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) {
+  .section-panel,
+  .settings-body { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+}
+.section-panel { padding: 10px 16px 14px; }
+.stack-y { display: grid; gap: 10px; }
+
+/** A verdict as a status label: its icon and word on a faint tint of its colour. */
+.xg .verdict-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 3px 6px; border-radius: 4px; font-size: 11px; line-height: 1; font-weight: 700; white-space: nowrap; color: var(--verdict-color); background: color-mix(in srgb, var(--verdict-color) 13%, transparent); }
+.xg .verdict-chip.up { --verdict-color: var(--gain); }
+.xg .verdict-chip.warn { --verdict-color: var(--warn); }
+.xg .verdict-chip.flat { --verdict-color: var(--muted); }
+
+/** Today: three counts in one strip, then the newest check. */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-2); border-radius: 8px; }
+.stats div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 6px; min-inline-size: 0; padding: 8px 10px; border-inline-start: 1px solid var(--line-2); color: var(--muted); }
+.stats div:first-child { border-inline-start: 0; }
+.stats b { font-size: 19px; line-height: 1.15; font-weight: 900; color: var(--text); }
+.stats small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 700; }
+.xg .feature { display: grid; gap: 7px; padding: 11px 12px; border: 1px solid var(--line-2); border-radius: 8px; text-decoration: none; background: var(--solid); transition: border-color 150ms var(--ease-out); }
+.xg .feature:hover { border-color: var(--brand); }
+.feature-top { display: flex; align-items: center; gap: 8px; min-inline-size: 0; font-size: 16px; font-weight: 900; }
+.feature-top .delta { margin-inline-start: auto; }
+.feature-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--muted); }
+.prices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.prices > span { display: grid; gap: 1px; min-inline-size: 0; padding: 6px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--surface-2); }
+.prices b { font-size: 14px; font-weight: 900; color: var(--text); }
+
+/** First run: how XGlance works, one step at a time in a card that slides, a dot for each step under it, then Open X. */
+.carousel { display: grid; gap: 12px; }
+.carousel-view { overflow: hidden; border: 1px solid var(--line-2); border-radius: 12px; background: var(--solid); }
+.carousel-track { display: flex; margin: 0; padding: 0; list-style: none; }
+.carousel-track li { display: grid; flex: 0 0 100%; justify-items: center; align-content: center; gap: 10px; block-size: 136px; padding: 0 28px; text-align: center; font-size: 16px; line-height: 21px; font-weight: 600; text-wrap: balance; }
+.carousel-ring { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border: 1.5px solid var(--brand); border-radius: 50%; color: var(--brand); }
+/** Each dot's button is taller than the dot it draws, so it is easier to press. */
+.carousel-dots { display: flex; justify-content: center; gap: 6px; }
+.xg .carousel-dots button { display: grid; place-items: center; block-size: 18px; }
+.carousel-dots button::before { content: ''; inline-size: 6px; block-size: 6px; border-radius: 3px; background: var(--line-2); }
+.carousel-dots button.on::before { inline-size: 18px; background: var(--brand-fill); }
+.carousel-dots button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.xg .button.outline.carousel-open { justify-self: center; gap: 8px; block-size: 36px; padding: 0 16px; border-width: 1.5px; border-radius: 4px; font-size: 13.5px; font-weight: 700; }
+.xg .button { display: inline-flex; align-items: center; justify-self: start; gap: 6px; block-size: 34px; padding: 0 14px; border-radius: 6px; font-size: 13px; font-weight: 800; white-space: nowrap; text-decoration: none; color: var(--brand-fill-ink); background: var(--brand-fill); transition: filter 150ms var(--ease-out); }
+.xg .button:hover { filter: brightness(1.06); }
+.xg .button.outline { border: 1px solid var(--brand); color: var(--brand); background: none; }
+.xg .button.sm { block-size: 28px; padding: 0 10px; font-size: 12px; }
+.xg .button:disabled { opacity: 0.5; cursor: default; filter: none; }
+
+/** Checks: the filters, then the kept checks as one ruled list; an opened check takes its row's place. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.xg .chips button { display: inline-flex; align-items: center; gap: 5px; block-size: 28px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 6px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.xg .chips button[aria-pressed='true'] { color: var(--brand); border-color: var(--brand); }
+.check-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line-2); border-radius: 8px; }
+.check-list > li { min-inline-size: 0; border-block-start: 1px solid var(--line); }
+.check-list > li:first-child { border-block-start: 0; }
+.check-list > li.open { padding: 8px; }
+.row-wrap { position: relative; }
+.xg .check-row { display: flex; align-items: center; gap: 10px; padding: 9px 72px 9px 12px; border-radius: 7px; text-decoration: none; transition: background-color 150ms var(--ease-out); }
+.xg .check-row:hover { background: var(--surface-2); }
+.check-row-main { display: grid; gap: 2px; min-inline-size: 0; margin-inline-end: auto; }
+.check-row-title { display: flex; align-items: center; gap: 6px; min-inline-size: 0; font-size: 13.5px; font-weight: 900; }
+.check-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+.check-row .delta { font-size: 13px; }
+.xg .row-open { position: absolute; inset: 50% 12px auto auto; translate: 0 -50%; block-size: 26px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 6px; font-size: 11.5px; font-weight: 800; color: var(--brand); transition: border-color 150ms var(--ease-out); }
+.xg .row-open:hover { border-color: var(--brand); }
+/** No checks for a filter: an icon and a line, centred, at the size of a short list. */
+/** With nothing to list, the empty box fills the section below the filters, so its message sits in the section's middle. */
+.section-panel > .stack-y:has(> .list-empty) { grid-template-rows: auto 1fr; min-block-size: 100%; }
+.list-empty { display: grid; place-content: center; justify-items: center; gap: 8px; min-block-size: 140px; padding: 16px; border: 1px dashed var(--line-2); border-radius: 8px; text-align: center; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--muted); }
+
+/** Settings, over the whole popup. */
+.settings { position: absolute; z-index: 5; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+.settings-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; font-size: 17px; font-weight: 900; }
+.settings-body { display: grid; gap: 10px; align-content: start; padding: 2px 16px 14px; }
+.set-group { display: grid; border: 1px solid var(--line-2); border-radius: 8px; }
+.set-label { padding: 10px 12px 0; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+.set-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 8px 10px; padding: 10px 12px; border-block-start: 1px solid var(--line); }
+.set-label + .set-row { border-block-start: 0; }
+.set-row.column { grid-template-columns: 18px minmax(0, 1fr); }
+.set-row.column .capsule { grid-column: 1 / -1; }
+.set-icon { display: grid; padding-block-start: 1px; color: var(--muted); }
+.set-text { display: grid; gap: 2px; }
+.set-title { font-size: 13px; line-height: 18px; font-weight: 800; }
+.set-help { font-size: 11.5px; line-height: 16px; font-weight: 600; color: var(--muted); }
+.about { margin: 0; padding: 10px 12px; border-block-start: 1px solid var(--line); }
+.set-row > .switch,
+.set-row > .select,
+.set-row > .button { align-self: center; }
+.switch { appearance: none; flex: none; position: relative; inline-size: 36px; block-size: 20px; margin: 0; border-radius: 999px; cursor: pointer; background: var(--surface-3); transition: background-color 200ms var(--ease-out); }
+.switch::after { content: ''; position: absolute; inset: 2px auto 2px 2px; inline-size: 16px; border-radius: 50%; background: #fff; transition: translate 200ms var(--ease-out); }
+.switch:checked { background: var(--brand-fill); }
+.switch:checked::after { translate: 16px 0; }
+.capsule { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.capsule label { position: relative; display: grid; place-items: center; block-size: 30px; border-radius: 6px; font-size: 12px; font-weight: 800; color: var(--muted); background: var(--surface-2); cursor: pointer; }
+.capsule input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+.capsule label:has(:checked) { color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
+.capsule label:has(:focus-visible) { outline: 2px solid var(--brand); outline-offset: 1px; }
+.select { block-size: 30px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 6px; font: inherit; font-size: 13px; font-weight: 800; color: var(--text); background: var(--surface-2); }
+
+/** The live mark's glance lines pulse in turn and its eye blinks now and then. The intro's question opens out from its centre,
+then the mascot behind it leans out of its end now and then. The section highlight slides to the chosen tab. */
+@media (prefers-reduced-motion: no-preference) {
+  .section-tabs::before { transition: transform 260ms var(--ease-out); }
+  .mark.live .mark-ray { transform-origin: 32px 30px; animation: mark-ray 2.4s ease-out infinite; }
+  .mark.live .mark-ray:nth-child(2) { animation-delay: 120ms; }
+  .mark.live .mark-ray:nth-child(3) { animation-delay: 240ms; }
+  .mark.live .mark-eye { transform-origin: 32px 42px; animation: mark-blink 4.8s ease-in-out infinite; }
+  .intro-ask-wrap { animation: ask-open 560ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .mascot { animation: mascot-lean 7s ease-in-out 600ms infinite; }
+  .mascot-eyes { animation: mascot-blink 7s linear 600ms infinite; }
+  .mascot-pupils { animation: mascot-look 7s ease-in-out 600ms infinite; }
+  .settings { animation: settings-in 260ms var(--ease-out) both; }
+  .section-panel > .stack-y > * { animation: xg-rise 320ms var(--ease-out) both; }
+  .section-panel > .stack-y > :nth-child(2) { animation-delay: 40ms; }
+  .section-panel > .stack-y > :nth-child(n + 3) { animation-delay: 80ms; }
+  .carousel-track { transition: transform 520ms var(--ease-out); }
+  .carousel-dots button::before { transition: inline-size 300ms var(--ease-out), background-color 300ms var(--ease-out); }
+}
+@keyframes mark-ray { 0%, 100% { opacity: 1; scale: 1; } 15% { opacity: 0; scale: 0.6; } 35% { opacity: 1; scale: 1.08; } }
+@keyframes mark-blink { 0%, 88%, 100% { scale: 1 1; } 92% { scale: 1 0.12; } }
+@keyframes ask-open { from { opacity: 0; clip-path: inset(0 50% round 999px); } to { opacity: 1; clip-path: inset(0 0 round 999px); } }
+/** The mascot's lean is in shares of its own size, so it moves the same at any `--mascot-size`. */
+@keyframes mascot-lean { 0%, 28% { translate: 0 0; rotate: 0deg; } 38% { translate: 90% -6.7%; rotate: 16deg; } 44%, 78% { translate: 80% -3.3%; rotate: 9deg; } 88%, 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes mascot-blink { 0%, 69%, 73%, 100% { scale: 1 1; } 71% { scale: 1 0.1; } }
+@keyframes mascot-look { 0%, 44% { translate: 0 0; } 50%, 62% { translate: -1.8px 0.3px; } 66%, 100% { translate: 0.4px -0.4px; } }
+@keyframes settings-in { from { opacity: 0; translate: 0 16px; } }
