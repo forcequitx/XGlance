@@ -28,6 +28,8 @@ interface PoolAttributes {
   locked_liquidity_percentage?: string | null;
   /** Only in the pool endpoints, and only for a pool on a launchpad's bonding curve. */
   launchpad_details?: { graduation_percentage: number | null; completed: boolean } | null;
+  /** Trading per window (`m5` to `h24`): trades, and unique wallets within this pool only, as CoinGecko counts them. */
+  transactions?: Record<string, { buys?: unknown; sells?: unknown; buyers?: unknown; sellers?: unknown } | undefined> | null;
 }
 
 export type PoolResource = Resource<PoolAttributes, { base_token?: ResourceRef; quote_token?: ResourceRef; dex?: ResourceRef }>;

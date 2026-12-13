@@ -185,7 +185,7 @@ All token data comes from the CoinGecko API, called only by the XGlance API.
 
 | What the check shows | CoinGecko endpoint |
 |---|---|
-| Name, price now, supply, top pools | `/onchain/networks/solana/tokens/{mint}` |
+| Name, price now, supply, top pools, and each top pool's unique buyers and sellers from 5 minutes to 24 hours | `/onchain/networks/solana/tokens/{mint}` |
 | Mint and freeze authority, holder count and spread, GeckoTerminal score | `/onchain/networks/solana/tokens/{mint}/info` |
 | Each pool's locked liquidity and launch curve | `/onchain/networks/solana/pools/multi/{pools}` |
 | Top 10 holders | `/onchain/networks/solana/tokens/{mint}/top_holders` |

@@ -25,7 +25,7 @@ Someone posts a token address on X. XGlance adds one line under the post, and a 
 - **Real or copy:** whether the token is the one CoinGecko lists for that ticker, and how many other Solana tokens use the same ticker.
 - **Since the post:** the price when the post went up, now, and its peak, with a chart that starts at the post.
 - **Real liquidity:** only the SOL, USDC and USDT in the pools, because a pool's reported reserve counts the token at its own price.
-- **Six tabs:** Overview, Safety, Holders, Traders, Poster (the author's own wallets and their trades around the post) and Pools.
+- **Seven tabs:** Overview, Safety, Holders, Traders, Buyers (unique buyers and sellers in the last 5 minutes to 24 hours), Poster (the author's own wallets and their trades around the post) and Pools.
 - **Dashboard:** the toolbar button shows today's checks, the copies caught and the tokens with fake or empty liquidity, and keeps your last 150 checks on your device. Settings choose the theme, the up and down colors, and the currency: USD, EUR, GBP, INR, NGN, BRL or TRY.
 - **Proof of call:** "Save on Solana" writes the check to Solana devnet. Every confirmed save is public at [xglance.xyz/proofs](https://xglance.xyz/proofs/), and anyone can check it against Solana, even after the post is deleted.
 

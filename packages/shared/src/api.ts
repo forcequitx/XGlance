@@ -61,6 +61,19 @@ export interface PriceFacts {
   series: Array<[number, number]>;
 }
 
+/** CoinGecko's trading windows for a pool, shortest first: 5, 15 and 30 minutes, then 1, 6 and 24 hours. */
+export const TRADE_WINDOWS = ['m5', 'm15', 'm30', 'h1', 'h6', 'h24'] as const;
+export type TradeWindow = (typeof TRADE_WINDOWS)[number];
+
+/** A pool's trading in one window as CoinGecko counts it: the trades, and the unique wallets that bought and that sold. Each wallet
+counts once within this pool, but a wallet that traded in two pools counts in both. */
+export interface WindowTrades {
+  buys: number;
+  sells: number;
+  buyers: number;
+  sellers: number;
+}
+
 export interface PoolFacts {
   address: string;
   name: string;
@@ -77,6 +90,9 @@ export interface PoolFacts {
   /** For a pool on a launchpad's bonding curve: how far the token is to graduating, 0 to 100, and whether it has. Null for any
   other pool; checks kept in the extension's history may lack it. */
   launchpad?: { graduationPct: number | null; completed: boolean } | null;
+  /** The pool's trading in each window CoinGecko reports, when the check ran; null when it reports none. Optional because checks
+  kept in the extension's history may lack it. */
+  trades?: Partial<Record<TradeWindow, WindowTrades>> | null;
 }
 
 export interface LiquidityFacts {

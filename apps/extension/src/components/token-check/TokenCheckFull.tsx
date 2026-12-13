@@ -13,6 +13,7 @@ import { VerdictMark } from '@/components/Verdict';
 import { geckoTerminalPoolUrl } from '@/lib/config';
 import { priceMove } from '@/lib/tone';
 
+import { BuyersPane } from './BuyersPane';
 import { HoldersPane } from './holders/HoldersPane';
 import { OverviewPane } from './OverviewPane';
 import { PoolsPane } from './PoolsPane';
@@ -22,17 +23,18 @@ import { SaveControl } from './SaveControl';
 import { TradersPane } from './TradersPane';
 import { useLinkedWallets, useTokenActivity } from './useLookup';
 
-type Tab = 'overview' | 'safety' | 'holders' | 'traders' | 'poster' | 'pools';
+type Tab = 'overview' | 'safety' | 'holders' | 'traders' | 'buyers' | 'poster' | 'pools';
 const TABS: Array<TabItem<Tab>> = [
   { key: 'overview', label: 'Overview', icon: 'trendUp' },
   { key: 'safety', label: 'Safety', icon: 'shield' },
   { key: 'holders', label: 'Holders', icon: 'users' },
   { key: 'traders', label: 'Traders', icon: 'trophy' },
+  { key: 'buyers', label: 'Buyers', icon: 'cart' },
   { key: 'poster', label: 'Poster', icon: 'wallet' },
   { key: 'pools', label: 'Pools', icon: 'swap' },
 ];
 
-/** The open token check: the change since the post over its price chart, six icon tabs, and the data source. Holder history, top
+/** The open token check: the change since the post over its price chart, seven icon tabs, and the data source. Holder history, top
 traders and the author's wallets load when it opens; the author's trades load when the Poster tab opens. `focusToggle` moves focus
 to the close button. */
 export function TokenCheckFull({ check, money, onClose, focusToggle }: { check: TokenCheck; money: Money; onClose: () => void; focusToggle: boolean }) {
@@ -93,6 +95,7 @@ export function TokenCheckFull({ check, money, onClose, focusToggle }: { check: 
         {tab === 'safety' && <SafetyPane check={check} />}
         {tab === 'holders' && <HoldersPane check={check} activity={activity} />}
         {tab === 'traders' && <TradersPane activity={activity} linkedWallets={linkedWallets} handle={check.handle} money={money} />}
+        {tab === 'buyers' && <BuyersPane liquidity={check.liquidity} />}
         {tab === 'poster' && <PosterPane check={check} activity={activity} linkedWallets={linkedWallets} money={money} />}
         {tab === 'pools' && <PoolsPane liquidity={check.liquidity} money={money} />}
       </Tabs>
@@ -102,7 +105,7 @@ export function TokenCheckFull({ check, money, onClose, focusToggle }: { check: 
           <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer" title="CoinGecko">
             <CoinGeckoLogo height={16} />
           </a>
-          · checked {formatElapsed(check.checkedAt)} ago
+          <span class="xg-checked">· checked {formatElapsed(check.checkedAt)} ago</span>
         </span>
         <span class="xg-footer-actions">
           <SaveControl check={check} />

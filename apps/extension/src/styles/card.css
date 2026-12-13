@@ -16,15 +16,24 @@
 .xg-status-text { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .xg-progress { position: relative; block-size: 2px; margin: 2px 8px 0; border-radius: 2px; background: var(--line); overflow: hidden; }
 .xg-progress::after { content: ''; position: absolute; inset: 0; inline-size: 40%; border-radius: inherit; background: var(--brand); }
-.xg-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+/** One line on a card wider than 440px: when it runs short, only "checked … ago" shortens, so the CoinGecko credit and the actions
+stay whole. A narrower card wraps the actions below the credit. */
+.xg-footer { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
 .xg-footer a { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 800; text-decoration: none; }
 .xg-footer a:hover { text-decoration: underline; }
 /** "Data provided by", CoinGecko's logo as the link, then the check's age. */
-.xg-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
+.xg-source { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px 5px; min-inline-size: 0; white-space: nowrap; }
 .xg-source .coingecko-logo { display: block; }
-.xg-footer-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.xg-checked { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.xg-footer-actions { display: inline-flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 4px 12px; }
+@container (max-width: 440px) { .xg-footer, .xg-source, .xg-footer-actions { flex-wrap: wrap; } .xg-source { white-space: normal; } }
 /** The save button reads like the footer's links; a failure turns it the warning colour, including when it is disabled. */
-.xg .xg-save { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 800; }
+.xg .xg-save { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 800; white-space: nowrap; }
+/** The label and a hidden copy of "Save on Solana" share one cell, so the control is never narrower than that. */
+.xg-save-label { display: inline-grid; text-align: start; }
+.xg-save-label > * { grid-area: 1 / 1; }
+.xg-save-room { visibility: hidden; }
+.xg-save-spin { display: inline-grid; }
 .xg .xg-save:hover:not(:disabled) { text-decoration: underline; }
 .xg .xg-save:disabled { color: var(--faint); cursor: default; }
 .xg .xg-save.t-warn { color: var(--warn); }
@@ -89,9 +98,11 @@ ring can lose up to 2px at the card's edge. */
 .xg-tabs.icon button span { display: none; }
 .xg-tabs.icon button.on { padding: 0 12px; background: color-mix(in srgb, var(--check-accent) 18%, transparent); box-shadow: inset 0 -2px 0 var(--check-accent); }
 .xg-tabs.icon button.on span { display: inline; }
+/** On a narrow card the seven tabs draw closer together, so they stay on one row. */
+@container (max-width: 440px) { .xg-tabs.icon { gap: 4px; padding-inline: 12px; } .xg-tabs.icon button { min-inline-size: 30px; padding: 0 7px; } .xg-tabs.icon button.on { padding: 0 9px; } }
 .xg-panel { display: grid; gap: 12px; align-content: start; min-inline-size: 0; }
 .xg-check > .xg-panel { padding: 12px 16px; }
-.xg-check > .xg-footer { padding: 0 16px 12px; }
+.xg-check > .xg-footer { min-inline-size: 0; padding: 0 16px 12px; }
 
 /** The container every tab puts its content in: a soft fill and a thin border, with dividers inside instead of loose boxes. */
 .xg-box { min-inline-size: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface-2); }
@@ -220,6 +231,21 @@ order. */
 .xg-timeline :is(th, td):first-child { text-align: start; }
 @container (max-width: 440px) { .xg-timeline { grid-template-columns: 80px 1fr; gap: 10px; } .xg-timeline-ranges button { padding: 0 8px; } }
 
+/** Buyers: the time windows down the left, as in the holder timeline, beside each pool's counts. */
+.xg-buyers { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 14px; padding: 12px 14px; }
+.xg-buyers-windows { display: grid; align-content: start; gap: 2px; padding-inline-end: 8px; border-inline-end: 1px solid var(--line); }
+.xg-buyers-windows button { block-size: 30px; padding: 0 10px; border-radius: 4px; font-size: 12px; font-weight: 800; text-align: start; white-space: nowrap; color: var(--muted); transition: color 150ms, background-color 150ms, box-shadow 150ms; }
+.xg-buyers-windows button.on { color: var(--text); background: color-mix(in srgb, var(--check-accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--check-accent); }
+.xg-buyers table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; font-weight: 800; }
+.xg-buyers th { padding: 0 0 6px; text-align: end; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.xg-buyers td { padding: 7px 0; text-align: end; border-block-start: 1px solid var(--line); }
+.xg-buyers :is(th, td):first-child { inline-size: 40%; text-align: start; }
+.xg-buyers :is(th, td):not(:first-child) { padding-inline-start: 6px; }
+.xg-buyers td:first-child b,
+.xg-buyers td:first-child small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xg-buyers td:first-child small { font-size: 11px; font-weight: 700; color: var(--faint); }
+@container (max-width: 440px) { .xg-buyers th { font-size: 10px; letter-spacing: 0.02em; } .xg-buyers :is(th, td):first-child { inline-size: 34%; } .xg-buyers { grid-template-columns: 1fr; gap: 10px; } .xg-buyers-windows { grid-template-columns: repeat(3, 1fr); padding: 0 0 8px; border-inline-end: 0; border-block-end: 1px solid var(--line); } .xg-buyers-windows button { padding: 0 8px; text-align: center; } }
+
 /** Marks the post author's own wallets in the traders table. */
 .xg-own-tag { display: block; inline-size: fit-content; margin-block-start: 2px; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 800; color: var(--text); background: color-mix(in srgb, var(--check-accent) 18%, transparent); }
 
@@ -284,7 +310,9 @@ and sold side by side, then its trades with the post marked. */
   .xg-progress::after { animation: xg-load 1.2s var(--ease-out) infinite; }
   .xg-empty.loading .xg-empty-icon { animation: xg-pulse 1.2s ease-in-out infinite alternate; }
   .xg-poster-state .ghost { animation: xg-rise 420ms var(--ease-out) both, xg-ghost 1.2s ease-in-out 420ms infinite alternate; }
+  .xg-save-spin { animation: xg-turn 900ms linear infinite; }
 }
+@keyframes xg-turn { to { rotate: 360deg; } }
 @keyframes xg-rise { from { opacity: 0; translate: 0 6px; } }
 @keyframes xg-fade { from { opacity: 0; translate: 0 4px; } }
 @keyframes xg-arc-in { from { stroke-dasharray: 0 1000; } }

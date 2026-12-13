@@ -1,4 +1,4 @@
-import type { LiquidityFacts, PoolFacts } from '@xglance/shared/api';
+import { TRADE_WINDOWS, type LiquidityFacts, type PoolFacts } from '@xglance/shared/api';
 import { REFERENCE_MINTS } from '@xglance/shared/solana';
 
 import { mintFromId, type PoolList, type PoolResource, type TokenData } from '../coingecko/onchain.ts';
@@ -15,6 +15,20 @@ function referenceSide(pool: PoolResource, mint: string): number | null {
   return null;
 }
 
+const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
+
+/** The pool's trading in each window; a window missing any count is left out, so a partial answer never reads as zero. Null when
+no window is complete. */
+function poolTrades(transactions: PoolResource['attributes']['transactions']): PoolFacts['trades'] {
+  const trades: NonNullable<PoolFacts['trades']> = {};
+  for (const span of TRADE_WINDOWS) {
+    const t = transactions?.[span];
+    const [buys, sells, buyers, sellers] = [count(t?.buys), count(t?.sells), count(t?.buyers), count(t?.sellers)];
+    if (buys !== null && sells !== null && buyers !== null && sellers !== null) trades[span] = { buys, sells, buyers, sellers };
+  }
+  return Object.keys(trades).length ? trades : null;
+}
+
 function poolFacts(pool: PoolResource, mint: string): PoolFacts {
   return {
     address: pool.attributes.address,
@@ -23,6 +37,7 @@ function poolFacts(pool: PoolResource, mint: string): PoolFacts {
     createdAt: parseUnixSeconds(pool.attributes.pool_created_at),
     reserveUsd: parseNumber(pool.attributes.reserve_in_usd) ?? 0,
     referenceUsd: referenceSide(pool, mint),
+    trades: poolTrades(pool.attributes.transactions),
   };
 }
 
