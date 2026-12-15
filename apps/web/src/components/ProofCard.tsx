@@ -1,10 +1,11 @@
 import type { PostPresence, SavedProof } from '@xglance/shared/api';
 import { formatUtcTime } from '@xglance/shared/format';
 import type { IconName } from '@xglance/shared/icons';
+import { explorerAddressUrl } from '@xglance/shared/solana';
+import { xPostUrl } from '@xglance/shared/x-post';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-import { explorerAddressUrl, xPostUrl } from '../lib/config';
-import { proofFile, readRecord } from '../lib/proofs';
+import { proofFile, proofPath, readRecord } from '../lib/proofs';
 import { CHECK_STEPS, passingDetails, verifyProof, type Verification } from '../lib/verify';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
@@ -25,13 +26,16 @@ const MISMATCH = 'This proof does not match what Solana holds.';
 
 type VerifyState = { step: 'idle' } | { step: 'checking' } | { step: 'done'; result: Verification } | { step: 'failed' };
 
+/** Some browsers read a download's file only after `click()` returns, so its temporary address is released this much later. */
+const RELEASE_FILE_MS = 40_000;
+
 function downloadProof(proof: SavedProof) {
   const url = URL.createObjectURL(proofFile(proof));
   const link = document.createElement('a');
   link.href = url;
   link.download = `xglance-proof-${proof.postId}-${proof.mint.slice(0, 6)}.json`;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), RELEASE_FILE_MS);
 }
 
 /** What the card's header says: whether X still shows the post, or, while the check is open, how the check stands. */
@@ -42,7 +46,6 @@ function headerStatus(verify: VerifyState, presence: PostPresence): { label: str
   return verify.result.passed ? { label: 'Genuine', icon: 'seal', tone: 'up' } : { label: 'Does not match', icon: 'alertCircle', tone: 'down' };
 }
 
-/** The summary of a check that passed. */
 const genuine = (writtenAt: number | null, savedBeforeGone: boolean) =>
   `Genuine: XGlance saved this exact post${writtenAt === null ? '' : ` on ${formatUtcTime(writtenAt)} UTC`}${savedBeforeGone ? ', before it was found gone from X' : ''}.`;
 
@@ -99,7 +102,11 @@ export function ProofCard({ proof }: { proof: SavedProof }) {
         <span class="who">
           <b>{record.name}</b>
           <span>
-            @{record.handle} · {formatUtcTime(record.postedAt)} UTC
+            @{record.handle} ·{' '}
+            {/** The post's time links to this call's own page, an address that keeps working after X removes the post. */}
+            <a href={proofPath(record.postId)} title="Link to this call">
+              {formatUtcTime(record.postedAt)} UTC
+            </a>
           </span>
         </span>
         <span class="proof-status-slot" role="status">
@@ -133,12 +140,11 @@ export function ProofCard({ proof }: { proof: SavedProof }) {
               <Icon name="shield" size={15} />
               <SegLabel long="Verify on Solana" short="Verify" />
             </button>
-            {proof.presence !== 'not-on-x' && (
-              <a href={xPostUrl(record.handle, record.postId)} target="_blank" rel="noopener noreferrer">
-                <Icon name="xLogo" size={15} />
-                <SegLabel long="Open on X" short="Post" />
-              </a>
-            )}
+            {/** Shown also for a post that is gone: X's own page then shows that it was removed. */}
+            <a href={xPostUrl(record.handle, record.postId)} target="_blank" rel="noopener noreferrer">
+              <Icon name="xLogo" size={15} />
+              <SegLabel long="Open on X" short="Post" />
+            </a>
             <a href={explorerAddressUrl(proof.address)} target="_blank" rel="noopener noreferrer">
               <Icon name="external" size={15} />
               <SegLabel long="Solana record" short="Record" />

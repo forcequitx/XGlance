@@ -28,7 +28,7 @@ services:
     networks: [ingress, egress]
     volumes:
       - ./deploy/resolv.conf:/etc/resolv.conf:ro
-      # Saved posts; the rest of the container's files are read-only. It outlives rebuilds; `docker compose down -v` deletes it.
+      # Saved posts; the rest of the container's files are read-only, apart from a small /tmp in memory. It outlives rebuilds; `docker compose down -v` deletes it.
       - saves:/data
     healthcheck:
       test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:8787/health', { signal: AbortSignal.timeout(3000) }).then((res) => process.exit(res.ok ? 0 : 1), () => process.exit(1))"]
@@ -60,11 +60,11 @@ services:
 
 # The bridge names are fixed because deploy/firewall.nft matches them.
 networks:
-  # Shared with the ingress project only; created once by hand (README.md, "Deploying to a VPS", step 4) without a route out or to the server.
+  # Shared with the ingress project only; created once by hand (README.md, "Deploying to a VPS", step 5) without a route out or to the server.
   ingress:
     name: ingress-xglance-api
     external: true
-  # The way out to CoinGecko, X's embed service and link shortener (t.co), FxTwitter, Solana devnet and the wallet-lookup API.
+  # The way out to CoinGecko, X's embed service, x.com post pages, X's link shortener (t.co), FxTwitter, Solana devnet and the wallet-lookup API.
   egress:
     driver_opts:
       com.docker.network.bridge.name: br-api-out

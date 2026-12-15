@@ -6,7 +6,6 @@ export type ChartPoint = [number, number];
 interface Props {
   series: ChartPoint[];
   postedAt: number;
-  peakAt: number | null;
   height: number;
   /** Called with the point the pointer or the arrow keys are on, and with null when they leave. */
   onScrub: (point: ChartPoint | null) => void;
@@ -19,10 +18,11 @@ const VIEW_WIDTH = 300;
 /** Space kept above the highest and below the lowest point. */
 const PADDING = 5;
 
-/** Price since the post on a log scale, with the post price as a baseline, in `--chart` when set. The SVG stretches to its box,
-so the dots are HTML elements placed over it and stay round at any width. Moving the pointer over the chart, dragging a finger
-across it, or the arrow keys pick a point, which a guide line and a dot mark and `onScrub` reports. */
-export function PriceChart({ series, postedAt, peakAt, height, onScrub, describe }: Props) {
+/** Price since the post on a log scale as a line over a dashed baseline, in `--chart` when set; a dashed marker and a ring mark the
+post, a dot the latest price. The SVG stretches to its box, so the dots are HTML elements placed over it and stay round at any
+width. Moving the pointer over the chart, dragging a finger across it, or the arrow keys pick a point, which a guide line and a
+dot mark and `onScrub` reports. */
+export function PriceChart({ series, postedAt, height, onScrub, describe }: Props) {
   const [active, setActive] = useState<number | null>(null);
   if (series.length < 2) return null;
   const t0 = series[0]![0];
@@ -34,8 +34,7 @@ export function PriceChart({ series, postedAt, peakAt, height, onScrub, describe
   const y = (p: number) => PADDING + (1 - (Math.log(p) - lo) / (hi - lo || 1)) * (height - PADDING * 2);
   const left = (t: number) => `${(x(t) / VIEW_WIDTH) * 100}%`;
   const line = `M${series.map(([t, p]) => `${x(t).toFixed(1)},${y(p).toFixed(1)}`).join(' L')}`;
-  const postPrice = series.find(([t]) => t >= postedAt)?.[1] ?? series[0]![1];
-  const peak = peakAt !== null ? series.reduce((best, s) => (Math.abs(s[0] - peakAt) < Math.abs(best[0] - peakAt) ? s : best)) : null;
+  const post = series.find(([t]) => t >= postedAt) ?? series[0]!;
   const lastIndex = series.length - 1;
   const last = series[lastIndex]!;
   /** A series that shrank since a point was picked forgets the pick. */
@@ -84,11 +83,11 @@ export function PriceChart({ series, postedAt, peakAt, height, onScrub, describe
       onBlur={() => pick(null)}
     >
       <svg class="chart" viewBox={`0 0 ${VIEW_WIDTH} ${height}`} preserveAspectRatio="none" style={{ blockSize: `${height}px` }} aria-hidden="true">
-        <line class="base" x1="0" x2={VIEW_WIDTH} y1={y(postPrice)} y2={y(postPrice)} />
-        <path class="area" d={`${line} L${VIEW_WIDTH},${height} L0,${height} Z`} />
+        <line class="base" x1="0" x2={VIEW_WIDTH} y1={height - 0.5} y2={height - 0.5} />
         <path class="line" d={line} />
       </svg>
-      {peak && peak !== last && dot(peak, 'peak')}
+      <span class="chart-post" style={{ left: left(post[0]) }} />
+      {dot(post, 'post')}
       {dot(last, 'now')}
       {picked && <span class="chart-guide" style={{ left: left(picked[0]) }} />}
       {picked && dot(picked, 'picked')}

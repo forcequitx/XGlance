@@ -1,6 +1,5 @@
-import { USD, type Money } from '@xglance/shared/format';
+import { USD, type Currency, type Money } from '@xglance/shared/format';
 
-import type { Currency } from './config';
 import { sendMessage } from './messages';
 
 /** The chosen currency with its exchange rate from the background; US dollars when the rate cannot be loaded. */

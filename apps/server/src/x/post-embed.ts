@@ -1,6 +1,8 @@
 import { BASE58_CLASS, isSolanaAddress } from '@xglance/shared/solana';
 import { isXHandle } from '@xglance/shared/x-post';
 
+import { decodeEntities, htmlToText } from '../html-text.ts';
+
 const OEMBED_URL = 'https://publish.x.com/oembed';
 const TIMEOUT_MS = 8000;
 /** The longest post text kept; X's own limit for long posts is 25,000 characters. */
@@ -22,26 +24,15 @@ export interface EmbeddedPost {
   links: string[];
 }
 
-/** X's embed service or link shortener did not answer, or answered with something other than a post or a 404. */
+/** X's embed service or link shortener did not answer, or answered with something other than a post, a 403 or a 404. */
 export class EmbedUnavailableError extends Error {
   constructor(reason: string) {
     super(`X embed service: ${reason}`);
   }
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-
-const decodeEntities = (html: string) =>
-  html.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
-    if (code[0] !== '#') return Object.hasOwn(ENTITIES, code.toLowerCase()) ? ENTITIES[code.toLowerCase()]! : entity;
-    const point = code[1] === 'x' || code[1] === 'X' ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1));
-    return point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : entity;
-  });
-
-/** The post's text from the paragraph of the embed's HTML: line breaks kept, tags dropped, HTML entities decoded. The result is
-plain text, which the clients render as text, never as HTML. */
-const embedText = (paragraph: string) =>
-  decodeEntities(paragraph.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')).slice(0, MAX_TEXT_LENGTH);
+/** The post's text from the paragraph of the embed's HTML. */
+const embedText = (paragraph: string) => htmlToText(paragraph).slice(0, MAX_TEXT_LENGTH);
 
 /** The links in the paragraph; a photo or video shows as `pic.twitter.com/…` and is left out. */
 const embedLinks = (paragraph: string) =>

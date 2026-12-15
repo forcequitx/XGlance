@@ -25,7 +25,8 @@ interface CheckResult {
 export interface Verification {
   checks: CheckResult[];
   passed: boolean;
-  /** When Solana recorded the save, from the transaction's block time; null when the transaction was not found or has none. */
+  /** When Solana recorded the save, from the block time of the transaction that created the attestation; null when no such
+  transaction was found or Solana keeps no block time for it. */
   writtenAt: number | null;
 }
 
@@ -113,8 +114,8 @@ export function passingDetails(proof: SavedProof, fingerprint: string, writtenAt
 }
 
 /** Checks a proof in this browser against Solana devnet: the fingerprint of its salt and record, the attestation's signer,
-credential and schema, its fields, and the transaction that created it. The proof comes from XGlance's API, but every comparison is
-against devnet, so an altered record or salt fails. */
+credential and schema, its fields, and the transaction that created it. The proof comes from XGlance's API, but its fingerprint,
+signer and fields are compared with what devnet holds, so an altered record or salt fails. */
 export async function verifyProof(proof: SavedProof): Promise<Verification> {
   const record = readRecord(proof);
   const salt = base64Bytes(proof.salt);
@@ -159,6 +160,7 @@ export async function verifyProof(proof: SavedProof): Promise<Verification> {
     detail: signed ? passDetails[2]! : 'The signer, credential or schema is not XGlance’s.',
   });
   const [token, verdict, price] = attestation?.fields ?? [];
+  /** The record's post and token must also be the ones the proof is listed under. */
   const fieldsMatch = token === record.mint && verdict === record.verdict && price === record.priceAtPostUsd && record.postId === proof.postId && record.mint === proof.mint;
   checks.push({
     label: CHECK_STEPS[3],

@@ -1,10 +1,10 @@
 import type { TokenCheck } from '@xglance/shared/api';
 import { formatElapsed, percentChange } from '@xglance/shared/format';
+import { xPostUrl } from '@xglance/shared/x-post';
 
 import { Delta } from '@/components/Delta';
 import { TokenMark } from '@/components/TokenMark';
 import { VerdictChip } from '@/components/Verdict';
-import { xPostUrl } from '@/lib/config';
 
 /** One kept token check as a row that links to its post. */
 export function CheckRow({ check }: { check: TokenCheck }) {

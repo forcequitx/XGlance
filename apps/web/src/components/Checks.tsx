@@ -22,7 +22,7 @@ const CHECKS: Array<{ title: string; text: string; picture: () => JSX.Element; s
   { title: 'Holders and traders', text: 'How the holder count moved over a day, a week, a month and all time, and the ten most profitable traders.', picture: HoldersVisual, span: 6 },
   {
     title: 'The caller’s own trades',
-    text: 'Whether the wallets the author linked themselves bought the token before the post, and each buy and sell around it.',
+    text: 'Whether the wallets the author linked themselves bought or received the token before the post, each buy, sell and transfer around it, and what they hold now.',
     picture: CallerVisual,
     span: 6,
   },

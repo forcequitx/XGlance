@@ -15,6 +15,7 @@ import { readXTheme } from '@/x-dom/theme';
 
 /** The page is scanned at most this often: the first change starts the wait, and changes during it join that scan. */
 const SCAN_THROTTLE_MS = 200;
+/** Posts that come into view within this wait go to the API in one message. */
 const FLUSH_DELAY_MS = 120;
 /** Posts start loading this far before they scroll into view. */
 const PRELOAD_MARGIN = '800px 0px';
@@ -163,13 +164,15 @@ export default defineContentScript({
         for (const slot of batch) {
           slot.attempts++;
           const found = slot.items.map((item) => results?.find((r) => r.postId === item.postId && r.mint === item.mint));
+          /** A card already shown keeps its logo while its post is asked about again, so it does not fall back to a letter. */
+          const shownLogos = slot.states.map((state) => (state.status === 'ready' ? state.check.token.image : null));
           slot.states = slot.items.map(({ mint }, i) => {
             const check = found[i]?.check;
-            if (check) return { status: 'ready', mint, check: withLogo(check, null) };
+            if (check) return { status: 'ready', mint, check: withLogo(check, shownLogos[i] ?? null) };
             return { status: 'error', mint, error: found[i]?.error ?? 'upstream-unavailable' };
           });
           if (slot.host.isConnected) paint(slot);
-          found.forEach((result, i) => result?.check && loadLogo(slot, i, tokenLogo(result.check)));
+          found.forEach((result, i) => result?.check && !shownLogos[i] && loadLogo(slot, i, tokenLogo(result.check)));
           retryLater(slot);
         }
       } finally {

@@ -1,5 +1,5 @@
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { MAX_ITEMS_PER_REQUEST, MAX_WALLETS_PER_REQUEST, type ExchangeRates, type LinkedWallets, type TokenCheckRequestItem, type TokenCheckResponse } from '@xglance/shared/api';
+import { MAX_ITEMS_PER_REQUEST, MAX_WALLETS_PER_REQUEST, type ExchangeRates, type LinkedWallets, type PostProofs, type TokenCheckRequestItem, type TokenCheckResponse } from '@xglance/shared/api';
 import { isSolanaAddress, isTokenMint } from '@xglance/shared/solana';
 import { isPostId, isXHandle, postIdToUnixSeconds } from '@xglance/shared/x-post';
 import { Hono, type Context } from 'hono';
@@ -17,9 +17,10 @@ import { networkKey, OverLimitError, type Limits } from './limits.ts';
 import type { Pass, Passes } from './passes.ts';
 import { SavesUnavailableError } from './saves/attestation.ts';
 import { SaveError, type Saves } from './saves/saves.ts';
-import { MINUTE_S } from './time.ts';
+import { MINUTE_S, nowSeconds } from './time.ts';
 import { tokenActivity } from './token-check/activity.ts';
 import { checkTokens } from './token-check/batch.ts';
+import { bigTradesAfter } from './token-check/big-trades.ts';
 import { postTrades } from './token-check/post-trades.ts';
 import { lookupLinkedWallets, WalletLookupError } from './wallets.ts';
 import { EmbedUnavailableError } from './x/post-embed.ts';
@@ -92,7 +93,7 @@ function saveProblem(c: Context<AppEnv>, e: unknown, action: 'save' | 'save look
   if (e instanceof SaveError) {
     if (e.code === 'post-not-found') return problem(c, 404, 'not-found', 'X shows no public post with that ID.');
     if (e.code === 'author-mismatch') return problem(c, 400, 'invalid-request', 'The post is by another account than the handle sent.');
-    if (e.code === 'token-not-in-post') return problem(c, 400, 'invalid-request', 'The post does not name this token in its text or links.');
+    if (e.code === 'token-not-in-post') return problem(c, 400, 'invalid-request', 'The post does not name this token in its text, links or price cards.');
     if (e.code === 'token-not-found') return problem(c, 404, 'not-found', 'No token was found at that address.');
     if (e.code === 'invalid-post-id') return problem(c, 400, 'invalid-request', 'The post ID holds no time.');
     if (e.code === 'upstream-busy') return problem(c, 503, 'upstream-busy', undefined, MINUTE_S);
@@ -126,12 +127,12 @@ export function createApp({ config, limits, passes, coinGecko, saves }: Services
   app.get('/health', (c) => c.json({ ok: true }));
 
   /** Browsers may read the public proofs from any page, the website among them; other routes answer only `chrome-extension://`
-  pages, from any extension. CORS is not the access control here: every other route needs a pass and counts against limits,
-  and no route uses cookies. */
+  pages, from any extension. CORS is not the access control here: every data route needs a pass, every route counts against
+  limits, and no route uses cookies. */
   app.use(
     '/v1/*',
     cors({
-      origin: (origin, c) => (c.req.path === '/v1/proofs' ? '*' : origin.startsWith('chrome-extension://') ? origin : null),
+      origin: (origin, c) => (c.req.path === '/v1/proofs' || c.req.path.startsWith('/v1/proofs/') ? '*' : origin.startsWith('chrome-extension://') ? origin : null),
       allowMethods: ['GET', 'POST'],
       allowHeaders: ['Content-Type', 'Authorization'],
       exposeHeaders: [REQUEST_ID_HEADER, 'Retry-After'],
@@ -227,6 +228,21 @@ export function createApp({ config, limits, passes, coinGecko, saves }: Services
     }
   });
 
+  /** Big trades of one token in the hour after one post, for the Buyers tab, loaded when it opens. */
+  app.get('/v1/big-trades/:postId/:mint', requirePass, async (c) => {
+    const { postId, mint } = c.req.param();
+    const postedAt = isPostId(postId) ? postIdToUnixSeconds(postId) : null;
+    if (postedAt === null || !isTokenMint(mint)) return problem(c, 400, 'invalid-request', 'The path must hold a post ID and a Solana token address.');
+    try {
+      const now = nowSeconds();
+      const trades = await bigTradesAfter(coinGeckoFor(c), Math.min(postedAt, now), mint, now);
+      c.header('Cache-Control', 'no-store');
+      return c.json(trades);
+    } catch (e) {
+      return upstreamProblem(c, e);
+    }
+  });
+
   /** Units of each requested currency per US dollar; anything but three letters is ignored. */
   app.get('/v1/exchange-rates', requirePass, async (c) => {
     const currencies = (c.req.query('currencies') ?? 'usd').toLowerCase().split(',').filter((code) => /^[a-z]{3}$/.test(code)).slice(0, MAX_CURRENCIES);
@@ -305,6 +321,26 @@ export function createApp({ config, limits, passes, coinGecko, saves }: Services
       return c.json(body);
     } catch (e) {
       logError(c, 'proofs failed', e);
+      return problem(c, 502, 'upstream-unavailable');
+    }
+  });
+
+  /** The public proofs of one post, so a call can be linked to and found by its post ID, also after X removed the post; 404 when
+  no call from the post is saved. Public like /v1/proofs, and counted the same way. */
+  app.get('/v1/proofs/:postId', async (c) => {
+    const refused = await refuseNetworkFlood(c, limits);
+    if (refused) return refused;
+    const postId = c.req.param('postId');
+    if (!isPostId(postId)) return problem(c, 400, 'invalid-request', 'The path must hold a post ID.');
+    const network = c.get('network');
+    const cg = new CoinGecko(coinGecko, () => limits.coinGeckoCall(`site:${network}`, network));
+    try {
+      const proofs = await saves.proofsOfPost(postId, (mints) => tokenPrices(cg, mints));
+      if (!proofs.length) return problem(c, 404, 'not-found', 'No call from this post is saved.');
+      c.header('Cache-Control', 'public, max-age=30');
+      return c.json({ proofs } satisfies PostProofs);
+    } catch (e) {
+      logError(c, 'post proofs failed', e);
       return problem(c, 502, 'upstream-unavailable');
     }
   });

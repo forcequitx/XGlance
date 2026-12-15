@@ -1,6 +1,5 @@
-import type { LinkedWallet, LinkedWallets, TokenActivity, TokenCheck, WalletTrade, WalletTradeHistory } from '@xglance/shared/api';
-import { formatAmount, formatDuration, formatMoney, formatShare, formatShortAddress, formatSignedMoney, formatUtcTime, type Money } from '@xglance/shared/format';
-import type { ComponentChildren } from 'preact';
+import type { LinkedWallet, LinkedWallets, TokenActivity, TokenCheck, WalletHolding, WalletTrade, WalletTradeHistory, WalletTransfer } from '@xglance/shared/api';
+import { capitalize, formatAmount, formatDuration, formatNonZeroMoney, formatShare, formatShortAddress, formatSignedMoney, formatUtcTime, type Money } from '@xglance/shared/format';
 import { useState } from 'preact/hooks';
 
 import { Icon, type IconName } from '@/components/Icon';
@@ -8,69 +7,23 @@ import { Tabs } from '@/components/Tabs';
 import { authorPositions, authorWallets, summarizeAuthorTrades, type AuthorPosition, type TradeTotals } from '@/lib/author';
 
 import { CopyAddress } from './CopyAddress';
+import { EmptyState } from './EmptyState';
+import { Figures, type Figure } from './Figures';
+import { Pill, Section, SectionLine } from './Section';
 import { usePostTrades, type Lookup } from './useLookup';
-
-/** A trade's value; under one unit of the currency it reads <$1, never $0. */
-const tradeValue = (usd: number | null, money: Money) => (usd !== null && usd > 0 && usd * money.rate < 1 ? `<${formatMoney(1 / money.rate, money)}` : formatMoney(usd, money));
 
 /** "$122 · 3 buys", without the value when a trade has no price; "No buys" when there are none. */
 function totalsLine(totals: TradeTotals, side: 'buy' | 'sell', money: Money): string {
   if (!totals.count) return `No ${side}s`;
   const count = `${totals.count} ${side}${totals.count === 1 ? '' : 's'}`;
-  return totals.usd === null ? count : `${tradeValue(totals.usd, money)} · ${count}`;
-}
-
-/** A Poster tab with nothing to list: one container with an icon, a title and the reason; while loading, two placeholders pulse
-below. */
-function PosterState({ icon, title, loading = false, children }: { icon: IconName; title: string; loading?: boolean; children?: ComponentChildren }) {
-  return (
-    <div class={`xg-poster-state ${loading ? 'loading' : ''}`} role="status" aria-busy={loading}>
-      <div class="xg-box lead">
-        <span class="xg-poster-badge">
-          <Icon name={icon} size={20} />
-        </span>
-        <b>{title}</b>
-        {children && <p>{children}</p>}
-      </div>
-      {loading && (
-        <>
-          <div class="xg-box ghost" />
-          <div class="xg-box ghost" />
-        </>
-      )}
-    </div>
-  );
+  return totals.usd === null ? count : `${formatNonZeroMoney(totals.usd, money)} · ${count}`;
 }
 
 /** The wallet's rank among the token's top 10 holders and traders, for a wallet that has one: its share of the supply as a holder,
 else its trader rank. */
-function RankFigure({ position, money }: { position: AuthorPosition; money: Money }) {
-  const { holder, trader } = position;
-  return (
-    <div>
-      <small>
-        <Icon name="trophy" size={12} />
-        Rank
-      </small>
-      {holder ? (
-        <>
-          <b>{formatShare(holder.pct)}</b>
-          <span>
-            #{holder.rank} holder{trader ? ` · #${trader.rank} top trader` : ''}
-          </span>
-        </>
-      ) : (
-        trader && (
-          <>
-            <b>#{trader.rank}</b>
-            <span>
-              Top trader · {formatSignedMoney(trader.realizedUsd, money)} realised
-            </span>
-          </>
-        )
-      )}
-    </div>
-  );
+function rankFigure({ holder, trader }: AuthorPosition, money: Money): Figure | null {
+  if (holder) return { label: 'Rank', icon: 'trophy', value: formatShare(holder.pct), sub: `#${holder.rank} holder${trader ? ` · #${trader.rank} top trader` : ''}` };
+  return trader ? { label: 'Rank', icon: 'trophy', value: `#${trader.rank}`, sub: `Top trader · ${formatSignedMoney(trader.realizedUsd, money)} realised` } : null;
 }
 
 /** The wallet's rank as a label and a value, for a wallet with no trades in the period: its holder rank and share of the supply,
@@ -80,172 +33,217 @@ function rankRow({ holder, trader }: AuthorPosition): [string, string] | null {
   return trader ? ['Trader rank', `#${trader.rank}`] : null;
 }
 
-/** The wallet's trades oldest first, with the post marked where it falls among them; a long list scrolls inside its box. */
-function TradeList({ trades, postedAt, money }: { trades: WalletTrade[]; postedAt: number; money: Money }) {
-  const postIndex = trades.findIndex((t) => t.at >= postedAt);
-  const rows = trades.map((trade, i) => (
-    <div key={i}>
-      <span class={trade.side === 'buy' ? 't-up' : 't-down'}>
-        {trade.side === 'buy' ? 'Buy' : 'Sell'} {formatAmount(trade.amount)}
+/** One row of the list: a trade, or a transfer, which has no price. */
+type ListRow = { at: number; label: string; icon: IconName; tone: string; amount: number; usd: number | null; signedByOther: boolean };
+
+const tradeRow = (t: WalletTrade): ListRow => ({ ...t, label: t.side === 'buy' ? 'Buy' : 'Sell', icon: t.side === 'buy' ? 'arrowDownLeft' : 'arrowUpRight', tone: t.side === 'buy' ? 't-up' : 't-down' });
+const transferRow = (t: WalletTransfer): ListRow => ({ ...t, label: t.direction === 'in' ? 'Received' : 'Sent', icon: t.direction === 'in' ? 'lineDown' : 'lineUp', tone: '', usd: null, signedByOther: false });
+
+/** The wallet's trades and transfers oldest first, with the post marked where it falls among them; a trade another wallet signed
+shows the robot icon. A long list scrolls with the tab's content. Times leave out the year, since the list spans at most 60 days in
+time order and every column must fit a narrow card. */
+function TradeList({ trades, transfers, postedAt, money }: { trades: WalletTrade[]; transfers: WalletTransfer[]; postedAt: number; money: Money }) {
+  const list = [...trades.map(tradeRow), ...transfers.map(transferRow)].sort((a, b) => a.at - b.at);
+  const postIndex = list.findIndex((row) => row.at >= postedAt);
+  const rows = list.map((row, i) => (
+    <div key={i} class="row">
+      <span class={`kind ${row.tone}`}>
+        <Icon name={row.icon} size={15} />
+        {row.label}
       </span>
-      <span>{formatUtcTime(trade.at)}</span>
-      <b>{tradeValue(trade.usd, money)}</b>
+      <b>{formatAmount(row.amount)}</b>
+      <span class="via">
+        {row.signedByOther && (
+          <>
+            <span title="Signed by another wallet">
+              <Icon name="robot" size={15} />
+            </span>
+            <span class="xg-sr-only">Signed by another wallet</span>
+          </>
+        )}
+      </span>
+      <span class="time">{formatUtcTime(row.at, { withYear: false })}</span>
+      <b>{formatNonZeroMoney(row.usd, money)}</b>
     </div>
   ));
   rows.splice(postIndex < 0 ? rows.length : postIndex, 0, (
     <div key="post" class="post">
-      <span>The post</span>
-      <span>{formatUtcTime(postedAt)}</span>
-      <b />
+      <span>
+        <Icon name="chat" size={15} />
+        The post · {formatUtcTime(postedAt, { withYear: false })}
+      </span>
     </div>
   ));
   return (
-    <div class="xg-poster-trades" tabIndex={0} role="region" aria-label="Trades of this wallet">
-      {rows}
-    </div>
+    <div class="xg-trade-list">{rows}</div>
   );
 }
 
-/** The top of a wallet's card: a badge, then the wallet, the verdict and the lines under it. */
-function CardHead({ icon, position, title, children }: { icon: IconName; position: AuthorPosition; title: string; children?: ComponentChildren }) {
-  return (
-    <div class="xg-poster-head">
-      <span class="xg-poster-badge">
-        <Icon name={icon} size={20} />
-      </span>
-      <div class="xg-poster-text">
-        <small>
-          <CopyAddress address={position.address} label="wallet address" />
-        </small>
-        <b>{title}</b>
-        {children}
-      </div>
-    </div>
-  );
+/** The wallet's address as a pill that copies it. */
+const AddressPill = ({ address }: { address: string }) => (
+  <span class="xg-pill address">
+    <CopyAddress address={address} label="wallet address" />
+  </span>
+);
+
+/** What the wallet holds of the token now, or None. */
+const holdingAmount = (holding: WalletHolding) => (holding.amount > 0 ? formatAmount(holding.amount) : 'None');
+
+/** The value of what the wallet holds; null when it holds none or CoinGecko has no price for it. */
+const holdingValue = (holding: WalletHolding, money: Money) => (holding.amount > 0 && holding.usd !== null ? formatNonZeroMoney(holding.usd, money) : null);
+
+/** "Received 9.41M from other addresses · sent 1.2M to other addresses", or null when the wallet moved none by transfer. */
+function transfersLine({ received, sent }: { received: TradeTotals; sent: TradeTotals }): string | null {
+  const parts = [received.count ? `received ${formatAmount(received.amount)} from other addresses` : null, sent.count ? `sent ${formatAmount(sent.amount)} to other addresses` : null].filter((part) => part !== null);
+  return parts.length ? capitalize(parts.join(' · ')) : null;
 }
 
-/** One wallet in one container: what its trades say about the post, then its rank (when it has one) and what it bought and sold
-side by side, then each trade. A wallet with no trades in the period gets a small table instead: the wallet, each half of the
-period with none, and its rank. `periodOpen` is true while the period still runs to now, before it reaches 30 days after the post. */
-function WalletCard({ position, history, check, periodOpen, money }: { position: AuthorPosition; history: WalletTradeHistory | undefined; check: TokenCheck; periodOpen: boolean; money: Money }) {
+/** One wallet as three sections (what its movements say about the post, its position, then each trade and transfer), as one
+section with a small table when it has none in the period, or as a warning with Try again when its trades did not load.
+`periodOpen` is true while the period still runs to now, before 30 days after the post; `index` orders the opening animation. */
+function WalletCard({ position, history, check, periodOpen, money, index, onRetry }: { position: AuthorPosition; history: WalletTradeHistory | undefined; check: TokenCheck; periodOpen: boolean; money: Money; index: number; onRetry: () => void }) {
   const periodEnd = periodOpen ? 'now' : '30 days after it';
+  const creator = position.creator && (
+    <SectionLine icon="seal" tone="warn">
+      Created this token
+    </SectionLine>
+  );
   const trades = history?.trades;
   if (!trades)
     return (
-      <div class="xg-box xg-poster-card">
-        <CardHead icon="alert" position={position} title="Trades did not load">
-          <span>Open this token check again in a few minutes.</span>
-        </CardHead>
-      </div>
+      <Section icon="alert" warn title="Trades did not load" pill={<AddressPill address={position.address} />} index={index} tall>
+        {creator}
+        <button type="button" class="xg-retry" onClick={onRetry}>
+          <Icon name="arrowClockwise" size={14} />
+          Try again
+        </button>
+      </Section>
     );
   const symbol = check.token.symbol;
-  if (!trades.length) {
+  const { holding, transfers } = history;
+  if (!trades.length && !transfers.length) {
     const rank = rankRow(position);
     return (
-      <div class="xg-box xg-poster-empty">
-        <b>No trades of ${symbol}</b>
-        <div class="xg-poster-halves">
+      <Section icon="wallet" title={`No trades of $${symbol}`} index={index} tall>
+        <div class="xg-key-values">
           <div>
-            <Icon name="wallet" size={15} />
+            <Icon name="wallet" size={16} />
             <span>Wallet</span>
             <CopyAddress address={position.address} label="wallet address" />
           </div>
           <div>
-            <Icon name="history" size={15} />
+            <Icon name="history" size={16} />
             <span>30 days before the post</span>
             <b>None</b>
           </div>
           <div>
-            <Icon name="clock" size={15} />
+            <Icon name="clock" size={16} />
             <span>{periodOpen ? 'Since the post' : '30 days after the post'}</span>
             <b>None</b>
           </div>
           {rank && (
             <div>
-              <Icon name="trophy" size={15} />
+              <Icon name="trophy" size={16} />
               <span>{rank[0]}</span>
               <b>{rank[1]}</b>
             </div>
           )}
-        </div>
-      </div>
-    );
-  }
-  const { postedAt } = check;
-  const summary = summarizeAuthorTrades(trades, postedAt);
-  /** With part of the trades missing, a nearer or earlier buy may be among them. */
-  const { truncated } = history;
-  /** The period every figure on this card covers, so none reads as a lifetime total it is not. */
-  const checked = `Checked from 30 days before the post to ${periodEnd}${truncated ? ' · some trades did not load' : ''}`;
-  const title = summary.lastBuyBefore ? 'Bought before the post' : truncated ? 'No buy found before the post' : 'No buy in the 30 days before the post';
-  const detail = summary.lastBuyBefore
-    ? `${truncated ? 'A buy' : 'Last buy'} ${formatDuration(summary.lastBuyBefore.at, postedAt)} before it`
-    : summary.firstBuyAfter
-      ? `${truncated ? 'Earliest buy found' : 'First buy'} ${formatDuration(postedAt, summary.firstBuyAfter.at)} after it`
-      : null;
-  const soldPct = summary.bought.amount > 0 ? Math.min(100, (summary.sold.amount / summary.bought.amount) * 100) : null;
-  const ranked = position.holder !== null || position.trader !== null;
-  return (
-    <div class="xg-box xg-poster-card">
-      <CardHead icon="wallet" position={position} title={title}>
-        {detail && <span>{detail}</span>}
-        <small class="checked">{checked}</small>
-      </CardHead>
-      <div class={`xg-poster-figures ${ranked ? 'ranked' : ''}`}>
-        {ranked && <RankFigure position={position} money={money} />}
-        <div>
-          <small>
-            <Icon name="arrowDownLeft" size={12} />
-            Bought
-          </small>
-          <b class={summary.bought.count ? 't-up' : ''}>{formatAmount(summary.bought.amount)}</b>
-          <span>{totalsLine(summary.bought, 'buy', money)}</span>
-        </div>
-        <div>
-          <small>
-            <Icon name="arrowUpRight" size={12} />
-            Sold
-          </small>
-          <b class={summary.sold.count ? 't-down' : ''}>{formatAmount(summary.sold.amount)}</b>
-          <span>{totalsLine(summary.sold, 'sell', money)}</span>
-          {soldPct !== null && (
-            <div class="xg-poster-ratio" role="img" aria-label={`${Math.round(soldPct)}% of the bought tokens sold`} title={`${Math.round(soldPct)}% of the bought tokens sold`}>
-              <i style={{ inlineSize: `${soldPct}%` }} />
+          {holding && (
+            <div>
+              <Icon name="coins" size={16} />
+              <span>Holds now</span>
+              <b>{[holdingAmount(holding), holdingValue(holding, money)].filter((part) => part !== null).join(' · ')}</b>
+            </div>
+          )}
+          {position.creator && (
+            <div>
+              <Icon name="seal" size={16} />
+              <span>Created this token</span>
+              <b>Yes</b>
             </div>
           )}
         </div>
-      </div>
-      <div class="xg-poster-list">
-        <small>
-          <Icon name="list" size={12} />
-          Trades · UTC
-        </small>
-        <TradeList trades={trades} postedAt={postedAt} money={money} />
-      </div>
-    </div>
+      </Section>
+    );
+  }
+  const { postedAt } = check;
+  const summary = summarizeAuthorTrades(trades, transfers, postedAt);
+  /** With part of the movements missing, a nearer or earlier buy may be among them. */
+  const { truncated } = history;
+  /** The period every figure on this card covers, so none reads as a lifetime total it is not. */
+  const checked = `Checked from 30 days before the post to ${periodEnd}${truncated ? ' · some trades did not load' : ''}`;
+  const { lastBuyBefore, lastReceiveBefore, firstBuyAfter } = summary;
+  const title = lastBuyBefore ? 'Bought before the post' : lastReceiveBefore ? 'Received before the post' : truncated ? 'No buy found before the post' : 'No buy in the 30 days before the post';
+  const detail = lastBuyBefore
+    ? `${truncated ? 'A buy' : 'Last buy'} ${formatDuration(lastBuyBefore.at, postedAt)} before it${lastBuyBefore.signedByOther ? ', in a trade another wallet signed' : ''}`
+    : lastReceiveBefore
+      ? `${truncated ? 'A transfer' : 'Last transfer'} from another address ${formatDuration(lastReceiveBefore.at, postedAt)} before it`
+      : firstBuyAfter
+        ? `${truncated ? 'Earliest buy found' : 'First buy'} ${formatDuration(postedAt, firstBuyAfter.at)} after it`
+        : null;
+  const transfersText = transfersLine(summary);
+  const soldPct = summary.bought.amount > 0 ? Math.min(100, (summary.sold.amount / summary.bought.amount) * 100) : null;
+  const rank = rankFigure(position, money);
+  return (
+    <>
+      <Section icon="wallet" title={title} pill={<AddressPill address={position.address} />} index={index}>
+        {detail && <SectionLine icon="history">{detail}</SectionLine>}
+        {transfersText && <SectionLine icon="swap">{transfersText}</SectionLine>}
+        {summary.signedByOther > 0 && (
+          <SectionLine icon="robot">
+            {summary.signedByOther} {summary.signedByOther === 1 ? 'trade was' : 'trades were'} signed by another wallet, as a trading bot does
+          </SectionLine>
+        )}
+        {creator}
+        <SectionLine icon="clock" tone="faint">
+          {checked}
+        </SectionLine>
+      </Section>
+      <Section icon="coins" title="Position" pill={soldPct !== null && <Pill>Sold {Math.round(soldPct)}% of bought</Pill>} index={index + 1}>
+        <Figures
+          large
+          figures={[
+            ...(rank ? [rank] : []),
+            { label: 'Bought', icon: 'arrowDownLeft', value: formatAmount(summary.bought.amount), tone: summary.bought.count ? 't-up' : undefined, sub: totalsLine(summary.bought, 'buy', money) },
+            { label: 'Sold', icon: 'arrowUpRight', value: formatAmount(summary.sold.amount), tone: summary.sold.count ? 't-down' : undefined, sub: totalsLine(summary.sold, 'sell', money) },
+            ...(holding ? [{ label: 'Holds now', icon: 'coins' as const, value: holdingAmount(holding), sub: holding.amount > 0 ? (holdingValue(holding, money) ?? 'No price') : `No $${symbol} left` }] : []),
+          ]}
+        />
+      </Section>
+      <Section
+        icon="list"
+        title="Trades and transfers · UTC"
+        pill={summary.signedByOther > 0 && <Pill icon="robot">Signed by another wallet</Pill>}
+        index={index + 2}
+      >
+        <TradeList trades={trades} transfers={transfers} postedAt={postedAt} money={money} />
+      </Section>
+    </>
   );
 }
 
-/** Loads the trades once the Poster tab is open, since each wallet costs CoinGecko calls. With several wallets, chips pick one. */
+/** Loads the trades once the Poster tab is open, since each wallet costs CoinGecko calls. With several wallets, equal buttons pick
+one. */
 function PosterTrades({ check, wallets, activity, money }: { check: TokenCheck; wallets: LinkedWallet[]; activity: Lookup<TokenActivity>; money: Money }) {
-  const lookup = usePostTrades({ postId: check.postId, handle: check.handle, mint: check.token.mint });
+  const [lookup, retry] = usePostTrades(check);
   const [selected, setSelected] = useState(wallets[0]!.address);
-  if (lookup.status === 'loading') return <PosterState icon="list" title={`Loading the trades of @${check.handle}’s wallets…`} loading />;
+  if (lookup.status === 'loading') return <EmptyState icon="list" title={`Loading the trades of @${check.handle}’s wallets…`} loading />;
   if (lookup.status === 'failed')
     return (
-      <PosterState icon="alert" title="Trades are not available right now">
-        The author’s trades did not load. Open this token check again in a few minutes.
-      </PosterState>
+      <EmptyState icon="alert" title="Trades are not available right now" onRetry={retry}>
+        The author’s trades did not load.
+      </EmptyState>
     );
   const traders = activity.status === 'ready' ? activity.value.traders : null;
-  const positions = authorPositions(wallets, traders, check.topHolders);
+  const positions = authorPositions(wallets, traders, check.topHolders, check.token.creator);
   const histories = new Map(lookup.value.wallets.map((h) => [h.address, h]));
   const current = positions.find((p) => p.address === selected) ?? positions[0]!;
-  const card = <WalletCard key={current.address} position={current} history={histories.get(current.address)} check={check} periodOpen={lookup.value.to === null} money={money} />;
+  const several = positions.length > 1;
+  const card = <WalletCard key={current.address} position={current} history={histories.get(current.address)} check={check} periodOpen={lookup.value.to === null} money={money} index={several ? 1 : 0} onRetry={retry} />;
   return (
     <section class="xg-poster" aria-label={`Trades by @${check.handle}’s own wallets`}>
-      {positions.length > 1 ? (
-        <Tabs items={positions.map((p) => ({ key: p.address, label: formatShortAddress(p.address) }))} selected={current.address} onSelect={setSelected} look="chip" label={`@${check.handle}’s wallets`}>
+      {several ? (
+        <Tabs items={positions.map((p) => ({ key: p.address, label: formatShortAddress(p.address), icon: 'wallet' }))} selected={current.address} onSelect={setSelected} look="chip" label={`@${check.handle}’s wallets`}>
           {card}
         </Tabs>
       ) : (
@@ -257,27 +255,22 @@ function PosterTrades({ check, wallets, activity, money }: { check: TokenCheck; 
 
 /** The post author's own Solana wallets (ones they linked themselves), their rank among the token's top traders and holders,
 and their trades of this token around the post: whether they bought before posting, and each buy and sell. */
-export function PosterPane({ check, activity, linkedWallets, money }: { check: TokenCheck; activity: Lookup<TokenActivity>; linkedWallets: Lookup<LinkedWallets>; money: Money }) {
+export function PosterPane({ check, activity, linkedWallets, onRetryWallets, money }: { check: TokenCheck; activity: Lookup<TokenActivity>; linkedWallets: Lookup<LinkedWallets>; onRetryWallets: () => void; money: Money }) {
   const { handle } = check;
-  if (linkedWallets.status === 'loading') return <PosterState icon="wallet" title={`Looking up the wallets @${handle} linked…`} loading />;
-  if (linkedWallets.status === 'failed')
-    return (
-      <PosterState icon="alert" title="The wallet lookup did not answer">
-        Open this token check again in a few minutes.
-      </PosterState>
-    );
+  if (linkedWallets.status === 'loading') return <EmptyState icon="wallet" title={`Looking up the wallets @${handle} linked…`} loading />;
+  if (linkedWallets.status === 'failed') return <EmptyState icon="alert" title="The wallet lookup did not answer" onRetry={onRetryWallets} />;
   if (linkedWallets.value.lookupEnabled === false)
     return (
-      <PosterState icon="wallet" title="Wallet lookup is off on this server">
+      <EmptyState icon="wallet" title="Wallet lookup is off on this server">
         This XGlance API has no wallet-lookup service set up, so the author’s own wallets and trades are not shown. Every other tab works.
-      </PosterState>
+      </EmptyState>
     );
   const wallets = authorWallets(linkedWallets.value);
   if (!wallets.length)
     return (
-      <PosterState icon={linkedWallets.value.complete ? 'wallet' : 'question'} title={`No Solana wallet linked by @${handle}`}>
+      <EmptyState icon={linkedWallets.value.complete ? 'wallet' : 'question'} title={`No Solana wallet linked by @${handle}`}>
         {linkedWallets.value.complete ? `@${handle} has not linked a Solana wallet themselves, so their trades cannot be checked.` : 'The wallet lookup was incomplete, so a wallet may be missing.'}
-      </PosterState>
+      </EmptyState>
     );
   return <PosterTrades key={wallets.map((w) => w.address).join()} check={check} wallets={wallets} activity={activity} money={money} />;
 }

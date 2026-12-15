@@ -24,6 +24,7 @@ export function DotImage({ light, dark }: { light: Shot; dark: Shot }) {
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const width = element.clientWidth;
       const height = element.clientHeight;
+      /** The canvas keeps the screenshot's aspect ratio, so its height changes only with its width. */
       if (element.width !== Math.round(width * ratio)) {
         element.width = Math.round(width * ratio);
         element.height = Math.round(height * ratio);
@@ -70,7 +71,7 @@ export function DotImage({ light, dark }: { light: Shot; dark: Shot }) {
       draw();
     };
 
-    /** The screenshot `image` holds, and a count of loads so only the latest one to finish is drawn. */
+    /** The screenshot `image` holds, and a count of loads: an image that arrives is drawn only if no newer load has started. */
     let imageShot: Shot | null = null;
     let loadId = 0;
     /** Loads the theme's screenshot when it is not the one drawn; otherwise samples it again only when the number of cells changed. */

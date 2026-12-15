@@ -1,7 +1,5 @@
 import type { HolderHistory, HolderPoint, HolderRange, TokenCheck, TopHolder } from '@xglance/shared/api';
-import { formatCount, formatSignedCount } from '@xglance/shared/format';
-
-import type { IconName } from '@/components/Icon';
+import { formatSignedCount } from '@xglance/shared/format';
 
 import { toneOf, type Tone } from './tone';
 
@@ -92,20 +90,12 @@ export function supplyParts(check: TokenCheck): Array<{ kind: SupplyPartKind; la
 }
 
 /** How concentrated the supply is, counting the pool apart from wallets; null without the holder list. */
-export function supplyConcentration(check: TokenCheck): { label: string; tone: Tone; icon: IconName } | null {
+export function supplyConcentration(check: TokenCheck): { label: string; tone: 'up' | 'down' | 'warn' } | null {
   const pool = poolSupplyPct(check);
   const wallets = top10WalletsPct(check);
   if (pool === null || wallets === null) return null;
-  if (pool >= 50) return { label: 'Pool holds most of the supply', tone: 'warn', icon: 'alert' };
-  if (wallets >= 50) return { label: 'Concentrated', tone: 'down', icon: 'alert' };
-  if (wallets >= 20) return { label: 'Worth watching', tone: 'warn', icon: 'alert' };
-  return { label: 'Spread out', tone: 'up', icon: 'users' };
-}
-
-/** Font size that keeps a holder count within 84px, inside the donut's 96px hole: about 0.6em per digit and 0.3em per comma,
-at most 24px. */
-export function holderCountFontSize(n: number): number {
-  const text = formatCount(n);
-  const commas = text.split(',').length - 1;
-  return Math.min(24, Math.floor(84 / ((text.length - commas) * 0.6 + commas * 0.3)));
+  if (pool >= 50) return { label: 'Pool holds most of the supply', tone: 'warn' };
+  if (wallets >= 50) return { label: 'Concentrated', tone: 'down' };
+  if (wallets >= 20) return { label: 'Worth watching', tone: 'warn' };
+  return { label: 'Spread out', tone: 'up' };
 }

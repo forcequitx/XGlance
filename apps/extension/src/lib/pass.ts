@@ -7,11 +7,11 @@ import { ApiError, readApiError } from './api-error';
 import { API_BASE, REQUEST_TIMEOUT_MS } from './config';
 import { nowSeconds } from './time';
 
-/** The pass the XGlance API signed for this install after it solved a puzzle; the API's limits count per pass. Only the
-background loads this module: content scripts cannot use session storage. */
+/** The pass the XGlance API signed for this install after it solved a puzzle; the API's limits count per pass. */
 const passItem = storage.defineItem<PassGrant | null>('local:pass', { fallback: null });
 /** When this install may next try to get a pass after a failed attempt, in unix seconds; kept in session storage so the wait
-holds when Chrome restarts the service worker, and ends when the browser closes. */
+holds when Chrome restarts the service worker, and ends when the browser closes. Content scripts cannot use session storage,
+so only the background loads this module. */
 const passRetryAtItem = storage.defineItem<number>('session:passRetryAt', { fallback: 0 });
 
 /** A pass is replaced this long before it expires, so a request never goes out with one about to run out. */
@@ -57,16 +57,26 @@ async function obtainPass(): Promise<string> {
 let obtaining: Promise<string> | null = null;
 
 /** The pass this install sends with every API request; a missing or expiring one is replaced first, once for all callers.
-While a failed attempt's wait runs, it fails at once as rate-limited. */
+While a failed attempt's wait runs, an expiring pass that still works is sent, and with none it fails at once as rate-limited. */
 export async function getPass(): Promise<string> {
   const saved = await passItem.getValue();
   if (saved && saved.expiresAt - RENEW_BEFORE_S > nowSeconds()) return saved.pass;
   const retryAt = await passRetryAtItem.getValue();
-  if (retryAt > nowSeconds()) throw new ApiError(429, 'rate-limited', retryAt - nowSeconds());
-  obtaining ??= obtainPass().finally(() => {
+  if (retryAt > nowSeconds()) {
+    if (saved && saved.expiresAt > nowSeconds()) return saved.pass;
+    throw new ApiError(429, 'rate-limited', retryAt - nowSeconds());
+  }
+  obtaining ??= renewedPass().finally(() => {
     obtaining = null;
   });
   return obtaining;
+}
+
+/** A caller that read the stored pass just before another caller saved a new one would start a second puzzle; reading it again
+first sends the new pass instead. */
+async function renewedPass(): Promise<string> {
+  const saved = await passItem.getValue();
+  return saved && saved.expiresAt - RENEW_BEFORE_S > nowSeconds() ? saved.pass : obtainPass();
 }
 
 /** Forgets a pass the API refused, unless it was already replaced, so the next request gets a new one. */

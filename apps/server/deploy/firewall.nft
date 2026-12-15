@@ -34,6 +34,7 @@ table inet xglance_api {
 		# Inside br-api-in, the ingress may open connections to the API's port; the API may open none to the ingress.
 		iifname "br-api-in" oifname "br-api-in" tcp dport 8787 accept
 		iifname "br-api-in" counter drop
+		# not_public lists IPv4 ranges only, so IPv6 is refused rather than left unfiltered.
 		meta nfproto ipv6 counter drop
 		ip daddr { 1.1.1.1, 8.8.8.8 } meta l4proto { tcp, udp } th dport 53 accept
 		# A service this server publishes on 443, such as the wallet-lookup API behind the ingress: Docker rewrites a connection to

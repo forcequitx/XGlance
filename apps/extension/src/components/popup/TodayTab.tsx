@@ -1,5 +1,6 @@
 import { BRAND } from '@xglance/shared/brand';
 import { formatElapsed, formatPrice, percentChange, type Money } from '@xglance/shared/format';
+import { xPostUrl } from '@xglance/shared/x-post';
 import { useEffect, useState } from 'preact/hooks';
 
 import { Delta } from '@/components/Delta';
@@ -7,8 +8,8 @@ import { Icon, type IconName } from '@/components/Icon';
 import { PriceText } from '@/components/PriceText';
 import { TokenMark } from '@/components/TokenMark';
 import { VerdictChip } from '@/components/Verdict';
-import { X_HOME_URL, xPostUrl } from '@/lib/config';
-import { realLiquidityPct } from '@/lib/liquidity';
+import { X_HOME_URL } from '@/lib/config';
+import { formatRealLiquidityPct, realLiquidityPct } from '@/lib/liquidity';
 import type { SeenCheck } from '@/lib/storage';
 import type { TodayStats } from '@/lib/today-stats';
 
@@ -21,17 +22,19 @@ const STEPS: Array<[IconName, string]> = [
 /** How long each step stays in the carousel before the next one slides in. */
 const STEP_MS = 2500;
 
-/** The first-run steps one at a time in a card that slides to the next on its own, with a dot to pick each step. Picking one
-starts its full time again; with reduced motion the steps change only when a dot is picked. */
+/** The first-run steps one at a time in a card that slides to the next on its own, with a dot to pick each step. It holds while
+the pointer or focus is on it and stops once a dot is picked; with reduced motion the steps change only when a dot is picked. */
 function StepCarousel() {
   const [shown, setShown] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [picked, setPicked] = useState(false);
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (held || picked || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setTimeout(() => setShown((shown + 1) % STEPS.length), STEP_MS);
     return () => clearTimeout(timer);
-  }, [shown]);
+  }, [shown, held, picked]);
   return (
-    <div class="carousel">
+    <div class="carousel" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocusIn={() => setHeld(true)} onFocusOut={() => setHeld(false)}>
       <div class="carousel-view">
         <ol class="carousel-track" style={{ transform: `translateX(${-100 * shown}%)` }}>
           {STEPS.map(([icon, text], i) => (
@@ -46,7 +49,11 @@ function StepCarousel() {
       </div>
       <div class="carousel-dots">
         {STEPS.map(([icon], i) => (
-          <button key={icon} type="button" class={i === shown ? 'on' : ''} aria-label={`Step ${i + 1}`} aria-current={i === shown ? 'step' : undefined} onClick={() => setShown(i)} />
+          <button key={icon} type="button" class={i === shown ? 'on' : ''} aria-label={`Step ${i + 1}`} aria-current={i === shown ? 'step' : undefined} onClick={() => {
+              setPicked(true);
+              setShown(i);
+            }}
+          />
         ))}
       </div>
     </div>
@@ -96,7 +103,7 @@ export function TodayTab({ history, stats, money }: { history: SeenCheck[]; stat
           <Delta pct={percentChange(price.atPost, price.now)} size={21} />
         </span>
         <span class="feature-meta">
-          @{check.handle} · posted {formatElapsed(check.postedAt)} ago{liquidity !== null && ` · real liquidity ${liquidity < 1 ? 'under 1' : liquidity}%`}
+          @{check.handle} · posted {formatElapsed(check.postedAt)} ago{liquidity !== null && ` · real liquidity ${formatRealLiquidityPct(liquidity)}`}
         </span>
         <span class="prices">
           <span>

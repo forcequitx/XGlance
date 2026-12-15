@@ -14,8 +14,6 @@ export const XGLANCE_SCHEMA = '85WwNA3U45vEnbwBvF7235oe2gXfpurci4kYkwAX8q76';
 /** FxTwitter's public profile API (api.fxtwitter.com, by FxEmbed): free, no key. The browser asks it for each author's current photo. */
 export const FXTWITTER_PROFILE_URL = 'https://api.fxtwitter.com/2/profile/';
 
-export const explorerAddressUrl = (address: string) => `https://solscan.io/account/${encodeURIComponent(address)}?cluster=devnet`;
-export const xPostUrl = (handle: string, postId: string) => `https://x.com/${encodeURIComponent(handle)}/status/${encodeURIComponent(postId)}`;
 export const COINGECKO_URL = 'https://www.coingecko.com';
 
 /** The site's two pages: the landing page, and the saved calls with how to check them. */

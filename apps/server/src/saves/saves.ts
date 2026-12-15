@@ -7,6 +7,7 @@ import { OverLimitError } from '../limits.ts';
 import { nowSeconds } from '../time.ts';
 import { buildTokenCheck } from '../token-check/build.ts';
 import { fetchEmbeddedPost, postNames } from '../x/post-embed.ts';
+import { postPriceCardMints } from '../x/post-page.ts';
 import { postPresence } from '../x/post-presence.ts';
 import type { DevnetAttestations } from './attestation.ts';
 import { attestedFields, encodeRecord, fingerprint } from './record.ts';
@@ -18,8 +19,7 @@ about a few posts at a time. A check that could not tell is tried again after 5 
 const PRESENCE_TTL_S = 30 * 60;
 const PRESENCE_RETRY_S = 5 * 60;
 const PRESENCE_CHECKS_AT_ONCE = 4;
-/** How long a page of proofs waits for presence checks; slower checks finish in the background for the next read, and the page
-stays well under the website's 20-second request timeout. */
+/** How long a page of proofs waits for presence checks; slower checks finish in the background for the next read. */
 const PRESENCE_WAIT_MS = 4000;
 /** How long a save request waits before it answers: `pending` once the save is stored, or 503 busy while the post is still
 being read and checked. The save goes on either way, and the answer stays under the extension's 25-second request timeout. */
@@ -29,8 +29,9 @@ post do not each read devnet. */
 const MATCH_TTL_S = 60;
 
 /** Why a post cannot be saved. `post-not-found`: X shows no public post with that ID. `author-mismatch`: the post is by someone
-other than the handle sent. `token-not-in-post`: neither the post's text nor its links name the token. The rest are the token
-check's own errors. */
+other than the handle sent. `token-not-in-post`: neither the post's text nor its links name the token, and no price card read
+from x.com does; a page that cannot be read counts as none. `upstream-busy` also means nothing was stored within
+ANSWER_WITHIN_MS. The rest are the token check's own errors. */
 export class SaveError extends Error {
   readonly code: 'post-not-found' | 'author-mismatch' | 'token-not-in-post' | TokenCheckError;
 
@@ -64,7 +65,8 @@ export class Saves {
   private readonly watched = new WeakSet<Promise<void>>();
   /** Presence checks running now; a second page read for the same post waits for the first. */
   private readonly checking = new Map<string, Promise<void>>();
-  /** When each post's presence was last asked about, answered or not, so a check that could not tell waits PRESENCE_RETRY_S. */
+  /** When each post's presence was last asked about, kept only until a check answers, so a check that could not tell waits
+  PRESENCE_RETRY_S. */
   private readonly presenceTriedAt = new Map<string, number>();
   /** When each saved attestation last matched on Solana, so lookups of a saved post read devnet at most once per MATCH_TTL_S;
   one entry at most per stored save. */
@@ -128,7 +130,7 @@ export class Saves {
     const post = await fetchEmbeddedPost(item.postId);
     if (!post) throw new SaveError('post-not-found');
     if (post.handle.toLowerCase() !== item.handle.toLowerCase()) throw new SaveError('author-mismatch');
-    if (!postNames(post, item.mint)) throw new SaveError('token-not-in-post');
+    if (!postNames(post, item.mint) && !(await postPriceCardMints(post.handle, item.postId)).includes(item.mint)) throw new SaveError('token-not-in-post');
     /** A used-up limit (OverLimitError) is passed on as it is, so the caller hears whether it was theirs or everyone's. */
     const result = await buildTokenCheck(context.cg, { ...item, handle: post.handle }, nowSeconds()).catch((e: unknown) => {
       throw e instanceof UpstreamError ? new SaveError(e.code) : e;
@@ -163,11 +165,21 @@ export class Saves {
     return row.signature && row.lastValidBlockHeight !== null ? this.chain.sendState(row.signature, row.lastValidBlockHeight) : Promise.resolve(null);
   }
 
-  /** One page of confirmed saves as public proofs, newest first. Each post's presence on X is checked again when its last check is
-  older than PRESENCE_TTL_S; `prices` gives the tokens' prices now, and a failure there leaves them null. */
+  /** One page of confirmed saves as public proofs, newest first. */
   async proofs(before: number | null, prices: (mints: string[]) => Promise<Map<string, number>>): Promise<ProofList> {
     const rows = this.store.listConfirmed(before, PROOFS_PER_PAGE + 1);
     const page = rows.slice(0, PROOFS_PER_PAGE);
+    return { proofs: await this.toProofs(page, prices), nextBefore: rows.length > PROOFS_PER_PAGE ? page.at(-1)!.seq : null, total: this.store.countConfirmed() };
+  }
+
+  /** The public proofs of one post, one per token it names; empty when none of its saves is confirmed. */
+  proofsOfPost(postId: string, prices: (mints: string[]) => Promise<Map<string, number>>): Promise<SavedProof[]> {
+    return this.toProofs(this.store.listConfirmedForPost(postId), prices);
+  }
+
+  /** Confirmed saves as public proofs. Each post's presence on X is checked again when its last check is older than PRESENCE_TTL_S;
+  `prices` gives the tokens' prices now, and a failure there leaves them null. */
+  private async toProofs(page: SaveRow[], prices: (mints: string[]) => Promise<Map<string, number>>): Promise<SavedProof[]> {
     /** The refresh may outlive the answer, so its failure is logged here rather than left unhandled. */
     const refresh = this.refreshPresence([...new Set(page.map((row) => row.postId))]).catch((e: unknown) => console.error(`presence refresh failed: ${JSON.stringify(String(e).slice(0, 160))}`));
     let timer: NodeJS.Timeout | undefined;
@@ -175,7 +187,7 @@ export class Saves {
       page.length ? prices([...new Set(page.map((row) => row.mint))]).catch(() => new Map<string, number>()) : new Map<string, number>(),
       Promise.race([refresh, new Promise<void>((resolve) => (timer = setTimeout(resolve, PRESENCE_WAIT_MS)))]).finally(() => clearTimeout(timer)),
     ]);
-    const proofs = page.map((row): SavedProof => {
+    return page.map((row): SavedProof => {
       const presence = this.store.presence(row.postId);
       return {
         postId: row.postId,
@@ -192,12 +204,11 @@ export class Saves {
         priceNowUsd: priceNow.get(row.mint) ?? null,
       };
     });
-    return { proofs, nextBefore: rows.length > PROOFS_PER_PAGE ? page.at(-1)!.seq : null };
   }
 
   /** Checks again, a few at a time, each post whose presence is unknown or older than PRESENCE_TTL_S and not asked about in the
   last PRESENCE_RETRY_S. A check that could not tell changes nothing; the first check that finds a post gone sets `missingSince`,
-  and a post seen again clears it. */
+  and any other answer clears it. */
   private async refreshPresence(postIds: string[]): Promise<void> {
     const now = nowSeconds();
     const stale = postIds.filter((postId) => (this.store.presence(postId)?.checkedAt ?? 0) < now - PRESENCE_TTL_S && (this.presenceTriedAt.get(postId) ?? 0) < now - PRESENCE_RETRY_S);

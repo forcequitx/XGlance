@@ -380,6 +380,8 @@ one grid cell, so the card is always as tall as the sheet and never grows or shr
 .who { display: grid; flex: 1; min-inline-size: 0; line-height: 1.3; }
 .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--faint); }
+.who a { color: inherit; text-decoration: none; }
+.who a:hover, .who a:focus-visible { color: var(--brand); text-decoration: underline; }
 .proof-status-slot { display: grid; flex: none; justify-items: end; }
 .proof-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .proof-status.tone-up { color: var(--gain); }
@@ -470,7 +472,22 @@ and the primary button folds back to its icon. */
 @keyframes turn { to { transform: rotate(360deg); } }
 @keyframes check-in { from { opacity: 0; transform: translateY(6px); } }
 .proofs-empty { display: grid; place-items: center; align-content: center; gap: 10px; min-block-size: 220px; max-inline-size: 580px; margin: 36px auto 0; padding: 24px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--muted); background: var(--solid); text-align: center; }
-.proofs-more { display: flex; justify-content: center; margin-block-start: 20px; }
+/** Finding a post's calls by its link: a field and a button on one line, with a line under them when the link is not a post. */
+.proofs-find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-inline-size: 580px; margin: 28px auto 0; }
+.proofs-find input { box-sizing: border-box; block-size: 46px; min-inline-size: 0; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 8px; font: inherit; font-size: 15px; color: var(--text); background: var(--solid); }
+.proofs-find input::placeholder { color: var(--faint); }
+.proofs-find input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.proofs-find input[aria-invalid='true'] { border-color: var(--loss); }
+.proofs-find-error { grid-column: 1 / -1; margin: 0; font-size: 13.5px; font-weight: 600; color: var(--loss); }
+.proofs-back { display: flex; justify-content: center; margin-block-start: 20px; }
+.proofs-back + .proof-grid, .proofs-back + .proofs-empty { margin-block-start: 20px; }
+/** Newer and Older either side of the page count; the count keeps the width of its longest message, so the buttons never move. */
+.proofs-pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin-block-start: 24px; }
+.proofs-pager .button { padding-inline: 14px 16px; }
+.proofs-pager .button[aria-disabled='true'], .proofs-pager .button[aria-disabled='true']:hover { opacity: 0.6; cursor: default; border-color: var(--line-2); }
+.proofs-pager .button:last-child { padding-inline: 16px 14px; }
+.proofs-page { min-inline-size: 15em; text-align: center; font-size: 14px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .proofs-page { min-inline-size: 0; flex: 1; } }
 
 .verify-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 4vw, 56px); }
 .verify h2,

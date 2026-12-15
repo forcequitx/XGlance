@@ -1,7 +1,8 @@
 import { storage } from '#imports';
 import type { TokenCheck, TokenCheckResult } from '@xglance/shared/api';
+import type { Currency } from '@xglance/shared/format';
 
-import { HISTORY_LIMIT, type Currency } from './config';
+import { HISTORY_LIMIT } from './config';
 import { nowSeconds } from './time';
 
 export interface Settings {
@@ -37,9 +38,6 @@ export const checkKey = (item: { postId: string; mint: string }) => `check:${ite
 /** Version 4 is the current shape of a saved token check. History saved in an older shape is cleared, because the card cannot
 show it. */
 export const historyItem = storage.defineItem<SeenCheck[]>('local:history', { fallback: [], version: 4, migrations: { 4: () => [] } });
-
-/** Storage keys no current code reads (an install ID and a watch list); the background deletes them when the extension updates. */
-export const UNUSED_KEYS = ['local:installId', 'local:watched'] as const;
 
 /** Saved settings merged over the defaults, so a setting added in a later version gets its default. */
 const withDefaults = (saved: Partial<Settings> | null): Settings => ({ ...DEFAULT_SETTINGS, ...saved });

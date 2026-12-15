@@ -5,8 +5,8 @@ import type { CoinGecko } from '../coingecko/client.ts';
 import { poolsByAddress, tokenData, tokenInfo, topHolders, type PoolList, type TokenData, type TokenInfo } from '../coingecko/onchain.ts';
 import { parseFlag, parseNumber } from '../coingecko/parse.ts';
 import { OverLimitError } from '../limits.ts';
-import { MINUTE_S } from '../time.ts';
-import { liquidityFacts, withPoolLocks } from './liquidity.ts';
+import { MINUTE_S, parseUnixSeconds } from '../time.ts';
+import { liquidityFacts, withPoolDetails } from './liquidity.ts';
 import { tokenOrigin } from './origin.ts';
 import { priceAt, priceFacts } from './price.ts';
 
@@ -23,6 +23,7 @@ function holderSpread(info: TokenInfo | null): HolderSpread | null {
 function tokenFacts(data: TokenData, info: TokenInfo | null): TokenFacts {
   const token = data.data.attributes;
   const details = info?.data.attributes;
+  const launchpad = token.launchpad_details;
   return {
     mint: token.address,
     symbol: token.symbol,
@@ -35,6 +36,8 @@ function tokenFacts(data: TokenData, info: TokenInfo | null): TokenFacts {
     supply: parseNumber(token.normalized_total_supply),
     holders: details?.holders?.count ?? null,
     spread: holderSpread(info),
+    launchCurveEndedAt: launchpad?.completed === true ? parseUnixSeconds(launchpad.completed_at) : null,
+    creator: details?.developer_address || null,
   };
 }
 
@@ -50,9 +53,9 @@ async function largestHolders(cg: CoinGecko, mint: string): Promise<TopHolder[] 
   return list.map((h) => ({ address: h.address, label: h.label, pct: parseNumber(h.percentage) ?? 0, amount: parseNumber(h.amount) ?? 0 }));
 }
 
-/** Every top pool's locked liquidity and launch-curve state, in one call; null when there are no pools or the call fails, so the
-rest of the check still loads. A used-up limit is thrown, as for the holder list. */
-async function poolLocks(cg: CoinGecko, liquidity: LiquidityFacts | null): Promise<PoolList | null> {
+/** Every top pool's locked liquidity, launch-curve state and buy and sell volume, in one call; null when there are no pools or the
+call fails, so the rest of the check still loads. A used-up limit is thrown, as for the holder list. */
+async function poolDetails(cg: CoinGecko, liquidity: LiquidityFacts | null): Promise<PoolList | null> {
   if (!liquidity?.pools.length) return null;
   return poolsByAddress(cg, liquidity.pools.map((pool) => pool.address)).catch((e: unknown) => {
     if (e instanceof OverLimitError) throw e;
@@ -78,11 +81,11 @@ export async function buildTokenCheck(cg: CoinGecko, { postId, handle, mint }: T
   const poolTimes = (liquidity?.pools ?? []).map((pool) => pool.createdAt).filter((time) => time !== null);
   const firstPoolAt = poolTimes.length ? Math.min(...poolTimes) : null;
 
-  const [origin, price, locks] = await Promise.all([
+  const [origin, price, pools] = await Promise.all([
     tokenOrigin(cg, { mint, symbol: token.symbol, name: data.data.attributes.name, coingeckoId, firstPoolAt }),
     priceFacts(cg, mint, postedAt, now, liquidity?.mainPool?.address ?? null, nowUsd, postPrice),
-    poolLocks(cg, liquidity),
+    poolDetails(cg, liquidity),
   ]);
 
-  return { check: { postId, handle, postedAt, token, origin, price, liquidity: liquidity && withPoolLocks(liquidity, locks), topHolders: holders, checkedAt: now } };
+  return { check: { postId, handle, postedAt, token, origin, price, liquidity: liquidity && withPoolDetails(liquidity, pools), topHolders: holders, checkedAt: now } };
 }

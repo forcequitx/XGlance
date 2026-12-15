@@ -5,7 +5,7 @@ import { listedCoin, listedCoinsForTicker } from '../coingecko/coins.ts';
 import { mintFromId, searchPools } from '../coingecko/onchain.ts';
 import { parseUnixSeconds } from '../time.ts';
 
-/** How many listed coins with the same ticker are checked for a Solana address. */
+/** How many listed coins sharing the token's ticker or name are checked for a Solana address. */
 const LISTED_CANDIDATES = 3;
 
 interface TickerMint {

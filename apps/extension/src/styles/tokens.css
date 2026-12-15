@@ -1,7 +1,6 @@
 /** XGlance design tokens and the small pieces shared by the popup, the welcome page and the cards on x.com. */
 .xg {
   --font: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /** The wordmark's typeface. */
   --wordmark-font: 'Outfit', var(--font);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.22, 1.3, 0.36, 1);
@@ -105,6 +104,13 @@
 
 /** Tiny prices: the run of zeros as a lowered count in the same font, e.g. 0.0₄52. */
 .xg .zero-count { font-size: 0.7em; vertical-align: -0.25em; margin-inline: 0.04em; }
+
+/** A slim scrollbar with no arrow buttons for a box that scrolls. Chrome draws it from the ::-webkit-scrollbar rules; it brings the
+arrows back when scrollbar-width or scrollbar-color is set, so those two apply only where ::-webkit-scrollbar is unknown. */
+.xg .slim-scroll::-webkit-scrollbar { inline-size: 6px; }
+.xg .slim-scroll::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--line-2); }
+.xg .slim-scroll::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) { .xg .slim-scroll { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; } }
 
 /** Token logo, or its first letter in the brand colour on a tint of it. */
 .xg .token-mark { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: var(--brand); font-weight: 900; background: color-mix(in srgb, var(--brand) 18%, var(--surface-2)); }

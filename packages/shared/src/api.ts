@@ -9,6 +9,9 @@ export interface ListedCoin {
   symbol: string;
   solanaMint: string | null;
   image: string | null;
+  /** The notice CoinGecko shows on the coin's page, such as a warning of a hack, as plain text; null when it shows none. Optional
+  because checks kept in the extension's history may lack it. */
+  notice?: string | null;
 }
 
 export interface Origin {
@@ -47,6 +50,12 @@ export interface TokenFacts {
   /** How many wallets hold the token. */
   holders: number | null;
   spread: HolderSpread | null;
+  /** When the token left its launchpad's bonding curve for a pool; null when it has not or CoinGecko does not say. Optional
+  because checks kept in the extension's history may lack it. */
+  launchCurveEndedAt?: number | null;
+  /** The wallet that created the token, as CoinGecko reports it. Optional because checks kept in the extension's history may lack
+  it. */
+  creator?: string | null;
 }
 
 export interface PriceFacts {
@@ -74,6 +83,12 @@ export interface WindowTrades {
   sellers: number;
 }
 
+/** USD a pool's buyers spent and its sellers received in one window. */
+export interface WindowVolume {
+  boughtUsd: number;
+  soldUsd: number;
+}
+
 export interface PoolFacts {
   address: string;
   name: string;
@@ -88,17 +103,20 @@ export interface PoolFacts {
   Optional because checks kept in the extension's history may lack it. */
   lockedPct?: number | null;
   /** For a pool on a launchpad's bonding curve: how far the token is to graduating, 0 to 100, and whether it has. Null for any
-  other pool; checks kept in the extension's history may lack it. */
+  other pool, or when CoinGecko's pool details did not load; checks kept in the extension's history may lack it. */
   launchpad?: { graduationPct: number | null; completed: boolean } | null;
   /** The pool's trading in each window CoinGecko reports, when the check ran; null when it reports none. Optional because checks
   kept in the extension's history may lack it. */
   trades?: Partial<Record<TradeWindow, WindowTrades>> | null;
+  /** The pool's buy and sell volume in each window CoinGecko reports, read up to a minute before the check ran; null when it reports
+  none. Optional because checks kept in the extension's history may lack it. */
+  volume?: Partial<Record<TradeWindow, WindowVolume>> | null;
 }
 
 export interface LiquidityFacts {
   /** Sum of reserve_in_usd across the token's top pools, as the pools report it. */
   claimedUsd: number;
-  /** SOL, USDC and USDT actually held in those pools; null when no pool pairs with them. */
+  /** SOL, USDC and USDT actually held in those pools; null when no pool pairs with them or CoinGecko reports none of those sides. */
   referenceUsd: number | null;
   /** The token's top pools in GeckoTerminal's order. */
   pools: PoolFacts[];
@@ -176,14 +194,20 @@ export interface TopTrader {
   unrealizedUsd: number | null;
   buys: number;
   sells: number;
+  /** Tokens the wallet bought and sold in trades it signed, in whole tokens. */
+  bought: number;
+  sold: number;
 }
 
 /** What a token check loads only once it is opened: holder history and the top traders, both CoinGecko beta data. */
 export interface TokenActivity {
   /** Null when CoinGecko's 7-day holder chart could not be read or is empty. */
   holderHistory: HolderHistory | null;
-  /** The 10 traders with the highest realised profit; null when the list could not be read. */
+  /** The 10 traders with the highest realised profit; null when the list could not be read or CoinGecko keeps none. */
   traders: TopTrader[] | null;
+  /** False when CoinGecko keeps no trader list for the token: it ranks the traders of tokens created after 1 September 2023 only,
+  and of no stablecoin or wrapped token. */
+  tradersTracked: boolean;
   /** True when a CoinGecko call failed, so a missing part may load on a later try. */
   partial: boolean;
 }
@@ -215,13 +239,32 @@ export interface LinkedWallets {
   lookupEnabled?: false;
 }
 
-/** One trade of the checked token by one wallet. */
+/** One trade of the checked token by one wallet: a swap with one of the token's pools. */
 export interface WalletTrade {
   at: number;
   side: 'buy' | 'sell';
   /** Tokens bought or sold, in whole tokens. */
   amount: number;
-  /** The trade's value as CoinGecko prices it; null when it has no price. */
+  /** The trade's value as CoinGecko prices it; null when it has no price, as for a swap another wallet signed. */
+  usd: number | null;
+  /** True for a swap another wallet signed for this one, as a trading bot does. */
+  signedByOther: boolean;
+}
+
+/** A transfer of the checked token from or to another address than one of its pools: another wallet of the same owner, an
+exchange, or a pool XGlance does not know. CoinGecko prices no transfer. */
+export interface WalletTransfer {
+  at: number;
+  direction: 'in' | 'out';
+  /** In whole tokens. */
+  amount: number;
+}
+
+/** The wallet's holding of the checked token now. */
+export interface WalletHolding {
+  /** In whole tokens; 0 when the wallet holds none. */
+  amount: number;
+  /** Null when CoinGecko has no price for it. */
   usd: number | null;
 }
 
@@ -229,8 +272,13 @@ export interface WalletTradeHistory {
   address: string;
   /** Oldest first; null when CoinGecko did not answer for this wallet, which says nothing about its trades. */
   trades: WalletTrade[] | null;
-  /** True when a 30-day window held more than the 1,500 trades read from it, so some of them are missing. */
+  /** Oldest first; empty when there are none or they did not load, which `truncated` then says. */
+  transfers: WalletTransfer[];
+  /** True when some of the wallet's trades or transfers are missing: a 30-day window held more than the 1,500 read from it, or
+  its transfers did not load. */
   truncated: boolean;
+  /** Null when unknown: CoinGecko did not answer, or the wallet holds over 100 tokens and this one is not among the 100 it lists. */
+  holding: WalletHolding | null;
 }
 
 /** Trades of one token by a few wallets around one post. */
@@ -243,8 +291,8 @@ export interface PostTrades {
   wallets: WalletTradeHistory[];
 }
 
-/** Wallets whose trades of a token one request may ask for, each costing two CoinGecko calls, and a call more for each further
-300 trades a wallet made in a 30-day window. */
+/** Wallets whose trades of a token one request may ask for, each costing five CoinGecko calls (trades and transfers in two 30-day
+windows, and the wallet's holdings), and a call more for each further 300 trades or transfers in a window. */
 export const MAX_WALLETS_PER_REQUEST = 3;
 
 export interface PostTradesRequest {
@@ -252,6 +300,28 @@ export interface PostTradesRequest {
   mint: string;
   /** 1 to MAX_WALLETS_PER_REQUEST Solana addresses. */
   wallets: string[];
+}
+
+/** A trade counts as big above this many US dollars. */
+export const BIG_TRADE_USD = 1000;
+
+/** Big trades on one side: how many, their sum and the largest, in USD. */
+export interface BigTradeTotals {
+  count: number;
+  usd: number;
+  /** Null when there are none. */
+  largestUsd: number | null;
+}
+
+/** Trades of more than BIG_TRADE_USD in all of the token's pools in the hour after a post, one per transaction. A transaction that
+both buys and sells the token, as an arbitrage bot's does, is left out. */
+export interface BigTrades {
+  /** End of the hour; null while it is still ahead and the trades run to now. */
+  to: number | null;
+  buys: BigTradeTotals;
+  sells: BigTradeTotals;
+  /** True when CoinGecko holds more such trades than the 300 read, so each count is a lower bound. */
+  truncated: boolean;
 }
 
 /** A token check of a post kept on Solana devnet as an attestation signed by XGlance. pending: written but not yet confirmed
@@ -287,7 +357,7 @@ export interface SaveRecord {
 }
 
 /** Whether X still shows a saved post: `on-x`; `not-on-x` once both FxTwitter and X's embed say it is gone (deleted, or its
-account suspended or removed); `protected` when only followers can see it; `unknown` before the first check. */
+account suspended or removed); `protected` when only followers can see it; `unknown` until a check first tells. */
 export type PostPresence = 'on-x' | 'not-on-x' | 'protected' | 'unknown';
 
 /** One save as the public proof of a call: everything needed to check it against Solana without trusting XGlance. */
@@ -304,7 +374,7 @@ export interface SavedProof {
   signature: string;
   savedAt: number;
   presence: PostPresence;
-  /** The first check that found the post gone; null while X still shows it or it has not been checked. */
+  /** The first check that found the post gone; null while any check finds it otherwise, or none has told yet. */
   missingSince: number | null;
   /** The token's price now, from CoinGecko; null when it has none. */
   priceNowUsd: number | null;
@@ -315,10 +385,17 @@ export interface ProofList {
   proofs: SavedProof[];
   /** Pass as `before` to read the next page; null on the last page. */
   nextBefore: number | null;
+  /** Confirmed saves in all, for counting pages. */
+  total: number;
+}
+
+/** The proofs of one post from GET /v1/proofs/{postId}, one per token it names, newest first. */
+export interface PostProofs {
+  proofs: SavedProof[];
 }
 
 /** Proofs per page of GET /v1/proofs. */
-export const PROOFS_PER_PAGE = 12;
+export const PROOFS_PER_PAGE = 4;
 
 export type ApiErrorCode = 'invalid-request' | 'pass-required' | 'rate-limited' | 'upstream-unavailable' | 'upstream-busy' | 'not-found' | 'internal-error';
 

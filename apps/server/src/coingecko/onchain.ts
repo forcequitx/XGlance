@@ -30,6 +30,9 @@ interface PoolAttributes {
   launchpad_details?: { graduation_percentage: number | null; completed: boolean } | null;
   /** Trading per window (`m5` to `h24`): trades, and unique wallets within this pool only, as CoinGecko counts them. */
   transactions?: Record<string, { buys?: unknown; sells?: unknown; buyers?: unknown; sellers?: unknown } | undefined> | null;
+  /** Only in the pool endpoints asked with include_volume_breakdown: USD bought and sold per window, as strings. */
+  buy_volume_usd?: Record<string, string | null | undefined> | null;
+  sell_volume_usd?: Record<string, string | null | undefined> | null;
 }
 
 export type PoolResource = Resource<PoolAttributes, { base_token?: ResourceRef; quote_token?: ResourceRef; dex?: ResourceRef }>;
@@ -47,6 +50,8 @@ export interface TokenData {
     coingecko_coin_id: string | null;
     price_usd: string | null;
     normalized_total_supply?: string | null;
+    /** Only for a token from a launchpad: whether it has left the bonding curve, and when. */
+    launchpad_details?: { completed: boolean; completed_at: string | null } | null;
   }>;
   included?: PoolResource[];
 }
@@ -61,6 +66,8 @@ export interface TokenInfo {
     /** Documented as a boolean or a string such as "yes", "no" or "unknown". */
     is_honeypot?: boolean | string | null;
     developer_holding_percentage: string | null;
+    /** The wallet that created the token. */
+    developer_address?: string | null;
     holders?: {
       count: number | null;
       distribution_percentage: { top_10?: string; '11_20'?: string; '21_40'?: string; rest?: string } | null;
@@ -76,7 +83,15 @@ interface TopHolderList {
 interface TopTraderList {
   data: {
     attributes: {
-      traders: Array<{ address: string; realized_pnl_usd: string | null; unrealized_pnl_usd: string | null; total_buy_count: number | null; total_sell_count: number | null }>;
+      traders: Array<{
+        address: string;
+        realized_pnl_usd: string | null;
+        unrealized_pnl_usd: string | null;
+        total_buy_count: number | null;
+        total_sell_count: number | null;
+        total_buy_token_amount: string | null;
+        total_sell_token_amount: string | null;
+      }>;
     };
   };
 }
@@ -97,8 +112,15 @@ interface TradeList {
   }>;
 }
 
-/** One trade of a wallet; token amounts are in whole tokens. */
+/** Trades of a token across its pools; `kind` is the side the trade took of the token. */
+interface LargeTradeList {
+  data: Array<{ attributes: { tx_hash: string; kind: 'buy' | 'sell'; volume_in_usd: string | null } }>;
+  meta?: { next_cursor?: string | null };
+}
+
+/** One trade of a wallet: a swap the wallet signed itself. Token amounts are in whole tokens. */
 export interface WalletTradeAttributes {
+  tx_hash: string;
   block_timestamp: string;
   from_token_address: string;
   to_token_address: string;
@@ -107,9 +129,25 @@ export interface WalletTradeAttributes {
   volume_in_usd: string | null;
 }
 
-interface WalletTradeList {
-  data: Array<{ id: string; attributes: WalletTradeAttributes }>;
+/** One movement of a token in or out of a wallet, whoever signed it: a swap shows as a transfer from or to the pool. The amount is
+in whole tokens. */
+export interface WalletTransferAttributes {
+  tx_hash: string;
+  direction: 'in' | 'out';
+  amount: string | null;
+  block_timestamp: string;
+  from_address: string;
+  to_address: string;
+}
+
+/** One page of a wallet's trades or transfers; `meta.next_cursor` is set when more exist. */
+export interface WalletPage<A> {
+  data: Array<{ id: string; attributes: A }>;
   meta?: { next_cursor?: string | null };
+}
+
+interface WalletBalances {
+  data: { attributes: { total_holdings: number; balances: Array<{ address: string; balance: string | null; value_usd: string | null }> } };
 }
 
 interface OhlcvList {
@@ -150,9 +188,10 @@ export const tokenData = (cg: CoinGecko, mint: string) => cg.get<TokenData>(`${S
 /** A token's safety flags, score, holder count and spread, and the listed coin CoinGecko links it to. */
 export const tokenInfo = (cg: CoinGecko, mint: string) => cg.get<TokenInfo>(`${SOLANA}/tokens/${mint}/info`, HOUR_S);
 
-/** Several pools in one call; addresses it does not know are left out. The one place a pool's locked liquidity and a launch
-curve's progress are reported. Locks change daily, curve progress by the minute. */
-export const poolsByAddress = (cg: CoinGecko, addresses: string[]) => cg.get<PoolList>(`${SOLANA}/pools/multi/${addresses.join(',')}`, 10 * MINUTE_S);
+/** Several pools in one call, with their buy and sell volume; addresses it does not know are left out. The one place a pool's
+locked liquidity, a launch curve's progress and the volumes are reported. Locks change daily, curve progress and volumes by the
+minute. */
+export const poolsByAddress = (cg: CoinGecko, addresses: string[]) => cg.get<PoolList>(`${SOLANA}/pools/multi/${addresses.join(',')}?include_volume_breakdown=true`, MINUTE_S);
 
 /** USD prices of up to 100 tokens in one call, each from the token's best pool; a token without one is left out. */
 export async function tokenPrices(cg: CoinGecko, mints: string[]): Promise<Map<string, number>> {
@@ -168,7 +207,7 @@ export async function tokenPrices(cg: CoinGecko, mints: string[]): Promise<Map<s
 /** The 10 largest holders (beta); CoinGecko labels liquidity pools `LP`. */
 export const topHolders = (cg: CoinGecko, mint: string) => cg.get<TopHolderList>(`${SOLANA}/tokens/${mint}/top_holders?holders=10`, 10 * MINUTE_S);
 
-/** The 10 traders with the highest realised profit (beta). */
+/** The 10 traders with the highest realised profit (beta); null for a token CoinGecko keeps no trader list for. */
 export const topTraders = (cg: CoinGecko, mint: string) => cg.get<TopTraderList>(`${SOLANA}/tokens/${mint}/top_traders?traders=10`, 10 * MINUTE_S);
 
 /** Holder count history (beta), oldest first: every snapshot for 7 days, daily for 30, weekly for `max`; buckets are
@@ -194,18 +233,37 @@ export async function tokenTrades(cg: CoinGecko, mint: string, from: number, to:
   });
 }
 
+/** Trades of a token across all its pools in [from, to] worth more than `minUsd`, at most 300; `meta.next_cursor` is set when
+more exist. A window that ended over 10 minutes ago is cached for a day. */
+export function largeTokenTrades(cg: CoinGecko, mint: string, from: number, to: number, minUsd: number) {
+  const settled = to < nowSeconds() - 10 * MINUTE_S;
+  return cg.get<LargeTradeList>(`${SOLANA}/tokens/${mint}/trades/range?from=${from}&to=${to}&per_page=300&trade_volume_in_usd_greater_than=${minUsd}`, settled ? DAY_S : MINUTE_S);
+}
+
 /** A time as CoinGecko's docs advise for wallet trades: an ISO string in UTC to the minute, such as 2026-12-12T09:05. */
 const isoMinute = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 16);
 
-/** One page of a wallet's trades of one token in [from, to], at most 300; CoinGecko refuses a window over 30 days, and
-`meta.next_cursor` is set when more trades exist, to be passed back as `cursor` for the next page. Both times are counted in whole
+/** One page of a wallet's trades or transfers of one token in [from, to], at most 300; CoinGecko refuses a window over 30 days,
+and `meta.next_cursor` is set when more exist, to be passed back as `cursor` for the next page. Both times are counted in whole
 minutes. A window that ended over an hour ago is cached for a day; until then it is asked again each minute, so a trade CoinGecko
 records late still shows. */
-export function walletTrades(cg: CoinGecko, wallet: string, mint: string, from: number, to: number, cursor: string | null) {
+function walletPage<A>(cg: CoinGecko, kind: 'trades' | 'transfers', wallet: string, mint: string, from: number, to: number, cursor: string | null) {
   const settled = to < nowSeconds() - HOUR_S;
   const page = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
-  return cg.get<WalletTradeList>(`${SOLANA}/wallets/${encodeURIComponent(wallet)}/trades?token=${mint}&from=${isoMinute(from)}&to=${isoMinute(to)}&per_page=300${page}`, settled ? DAY_S : MINUTE_S);
+  return cg.get<WalletPage<A>>(`${SOLANA}/wallets/${encodeURIComponent(wallet)}/${kind}?token=${mint}&from=${isoMinute(from)}&to=${isoMinute(to)}&per_page=300${page}`, settled ? DAY_S : MINUTE_S);
 }
+
+/** A page of the swaps a wallet signed itself; a swap another wallet signed for it, as a trading bot does, is not among them. */
+export const walletTrades = (cg: CoinGecko, wallet: string, mint: string, from: number, to: number, cursor: string | null) =>
+  walletPage<WalletTradeAttributes>(cg, 'trades', wallet, mint, from, to, cursor);
+
+/** A page of every movement of the token in or out of a wallet, the wallet's own swaps included. */
+export const walletTransfers = (cg: CoinGecko, wallet: string, mint: string, from: number, to: number, cursor: string | null) =>
+  walletPage<WalletTransferAttributes>(cg, 'transfers', wallet, mint, from, to, cursor);
+
+/** A wallet's Solana holdings, at most 100, most valuable first; tokens without a price come last. CoinGecko takes no token
+filter, so a holding past the 100th is not in the answer; `total_holdings` says whether the list is whole. */
+export const walletBalances = (cg: CoinGecko, wallet: string) => cg.get<WalletBalances>(`/onchain/wallets/${encodeURIComponent(wallet)}/balances?networks=solana&per_page=100`, MINUTE_S);
 
 /** Candles of one pool priced for the given token, oldest first. A candle without positive prices is left out: the chart draws
 prices on a log scale. */

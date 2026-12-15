@@ -1,6 +1,6 @@
 # <img src="apps/extension/assets/icon.svg" alt="XGlance" width="24" height="24"> Verify XGlance
 
-**For every judge, human or AI: each claim the README makes, where its proof is in the code, what to look for there, and a command or click that checks it.**
+**For every judge, human or AI: the README's main claims, where each one's proof is in the code, what to look for there, and, where one exists, a command or click that checks it.**
 
 ---
 
@@ -11,8 +11,7 @@ Start with the [README](README.md). AI reviewers should also read [AGENTS.md](AG
 ## <img src="assets/icons/down.svg" width="18" height="18"> Before you start
 
 - **Reading only:** every claim can be checked by reading the files named under it.
-- **Running the checks:** you need Node.js 24 and pnpm 10. Run `pnpm install` once at the repository root; each command below then runs from there, in Bash, with no keys. The live API is `https://api.xglance.xyz`.
-- **There is no test folder:** see the README's [Run the tests](README.md#-run-the-tests).
+- **Running the checks:** you need Node.js 24 and pnpm 10. Run `bash scripts/setup.sh` once at the repository root, which installs them when they are missing and then the packages (open a new terminal afterwards when it says so), or `pnpm install` when you already have them; each command below then runs from there, in Bash, with no keys except claim 14's. The live API is `https://api.xglance.xyz`.
 
 ## <img src="assets/icons/seal.svg" width="18" height="18"> Verify each claim
 
@@ -29,11 +28,11 @@ node -p "require('./apps/extension/.output/chrome-mv3/manifest.json').host_permi
 pnpm judge
 ```
 
-**2. All token data comes from 14 CoinGecko endpoints**
+**2. All token data comes from 16 CoinGecko endpoints**
 
 > **Code:** [`onchain.ts`](apps/server/src/coingecko/onchain.ts), [`coins.ts`](apps/server/src/coingecko/coins.ts), [`exchange-rates.ts`](apps/server/src/coingecko/exchange-rates.ts)<br>
-> **Look for:** each `cg.get<` call: 11 on-chain endpoints, `/search` and `/coins/{id}`, and `/exchange_rates`.<br>
-> **Check:** the command prints 14 lines, one per endpoint.
+> **Look for:** each `cg.get<` call: 13 on-chain endpoints, `/search` and `/coins/{id}`, and `/exchange_rates`, as listed under [How the CoinGecko API is used](#-how-the-coingecko-api-is-used).<br>
+> **Check:** the command prints 16 lines. `trades/range` is called on two of them, and one line, with `${kind}`, serves both `wallets/{wallet}/trades` and `wallets/{wallet}/transfers`.
 
 ```bash
 grep -n "cg.get<" apps/server/src/coingecko/*.ts
@@ -74,7 +73,7 @@ git ls-files "*.env"
 
 > **Code:** [`apps/server/src/token-check/liquidity.ts`](apps/server/src/token-check/liquidity.ts), [`apps/extension/src/lib/liquidity.ts`](apps/extension/src/lib/liquidity.ts)<br>
 > **Look for:** on the server, `referenceSide` takes only a pool's SOL, USDC or USDT side and `liquidityFacts` sums those as `referenceUsd`; in the extension, `FAKE_LIQUIDITY_RATIO` is 4 and `isFakeLiquidity` compares claimed with four times `referenceUsd`.<br>
-> **Check:** the Pools tab shows "Claimed" and "Real" for each check.
+> **Check:** the Pools tab shows a "Real of claimed" gauge beside "Claimed", and "Real" on each pool's card.
 
 **7. Every opened check credits CoinGecko**
 
@@ -120,13 +119,13 @@ console.log({ address: p.address, nonce, onChain, match: nonce === onChain });
 
 **12. Only a token the post names can be saved**
 
-> **Code:** `create` in [`saves.ts`](apps/server/src/saves/saves.ts), [`post-embed.ts`](apps/server/src/x/post-embed.ts)<br>
-> **Look for:** the API reads the post from X's embed service, refuses a post by another handle, and refuses unless the post's text or one of its links names the token's address.
+> **Code:** `create` in [`saves.ts`](apps/server/src/saves/saves.ts), [`post-embed.ts`](apps/server/src/x/post-embed.ts), [`post-page.ts`](apps/server/src/x/post-page.ts)<br>
+> **Look for:** the API reads the post from X's embed service, refuses a post by another handle, and refuses unless the post's text, one of its links or one of its price cards names the token's address. The embed leaves out price cards, so those are read from the post's page on x.com; when that page cannot be read, the text and links alone decide.
 
 **13. Data routes need a pass, and only the proofs answer any web page**
 
 > **Code:** `verify` in [`passes.ts`](apps/server/src/passes.ts), the `cors` call in [`app.ts`](apps/server/src/app.ts)<br>
-> **Look for:** every route except `/health`, the puzzle, the pass and the proofs needs `Authorization: Bearer <pass>`. `/v1/proofs` allows any origin; other routes allow only `chrome-extension://` pages.<br>
+> **Look for:** every route except `/health`, the puzzle, the pass and the proofs needs `Authorization: Bearer <pass>`. `/v1/proofs` and `/v1/proofs/{postId}` allow any origin; other routes allow only `chrome-extension://` pages.<br>
 > **Check:** the first command answers 401 `pass-required`; the second shows `access-control-allow-origin: *`; the third shows no such header.
 
 ```bash
@@ -143,7 +142,7 @@ curl -si -X OPTIONS https://api.xglance.xyz/v1/token-checks -H "Origin: https://
 
 **15. Built during the hackathon**
 
-> **Look for:** the first commit is dated 12 December 2026 or later, during the hackathon.
+> **Look for:** the first commit is dated 13 December 2026. The code was built locally during the hackathon before that commit, and the first proof of call was saved from that local build on 12 December; its date is in the README's [How it works](README.md#-how-it-works).
 
 ```bash
 git log --reverse --format="%ad %s" --date=short | head -1
@@ -158,13 +157,15 @@ Every route except `/health` is under `/v1`, and every response carries a `Reque
 | `POST /v1/puzzles` | A proof-of-work puzzle ([ALTCHA](https://altcha.org)) that takes about half a second on a desktop. |
 | `POST /v1/passes` | Body `{ challenge, solution }`. A pass, `{ pass, expiresAt }`: a random ID, a 30-day expiry and an HMAC signature. |
 | `POST /v1/token-checks` | Body `{ items: [{ postId, handle, mint }] }`, 1 to 3 items. `{ items }` with one result per item: `{ postId, mint, check }` or `{ postId, mint, error }`. |
-| `GET /v1/tokens/{mint}/activity` | Holders over time and the 10 most profitable traders. |
-| `POST /v1/post-trades` | Body `{ postId, mint, wallets }`, 1 to 3 addresses. Each wallet's trades of the token from 30 days before the post to 30 days after it. |
+| `GET /v1/tokens/{mint}/activity` | Holders over time and the 10 most profitable traders, or `tradersTracked: false` for a token CoinGecko ranks no traders of. |
+| `POST /v1/post-trades` | Body `{ postId, mint, wallets }`, 1 to 3 addresses. Each wallet's trades and transfers of the token from 30 days before the post to 30 days after it, and what it holds now. |
+| `GET /v1/big-trades/{postId}/{mint}` | Buys and sells of over $1,000 in all of the token's pools in the hour after the post, one per transaction. |
 | `GET /v1/wallets/{handle}` | The wallets the X account linked itself, `{ wallets: [{ chain, address }], complete }`, or `lookupEnabled: false` without a wallet-lookup service. |
 | `GET /v1/exchange-rates?currencies=eur,inr` | Units of each currency per US dollar. |
-| `POST /v1/saves` | Body `{ postId, handle, mint }`. Saves the post's check on Solana devnet: 200 `saved`; 202 `pending` when it is stored but Solana has not confirmed it within 18 seconds; 503 `upstream-busy` when the post is still being read then. The save goes on, and asking again returns it. |
-| `GET /v1/saves/{postId}/{mint}` | The save as Solana shows it, read again at most once a minute: `saved`, `unverified` or `pending`; 404 when it is not saved. |
-| `GET /v1/proofs?before={n}` | No pass needed. `{ proofs, nextBefore }`: confirmed saves, newest first, 12 a page, each with its record, salt, attestation, transaction, whether X still shows the post, and the token's price now. Presence checks on X get at most 4 seconds; slower ones show on a later read. |
+| `POST /v1/saves` | Body `{ postId, handle, mint }`. Saves the post's check on Solana devnet: 200 `saved`; 202 `pending` when it is stored but Solana has not confirmed it within 18 seconds; 503 `upstream-busy` when the post is still being read or its token checked then. The save goes on, and asking again returns it. |
+| `GET /v1/saves/{postId}/{mint}` | The save as Solana shows it, `saved`, `unverified` or `pending`; a match is trusted for a minute before devnet is read again; 404 when it is not saved. |
+| `GET /v1/proofs?before={n}` | No pass needed. `{ proofs, nextBefore, total }`: confirmed saves, newest first, 4 a page, with how many there are in all, each with its record, salt, attestation, transaction, whether X still shows the post, and the token's price now. Presence checks on X get at most 4 seconds; slower ones show on a later read. |
+| `GET /v1/proofs/{postId}` | No pass needed. `{ proofs }`: the confirmed saves of one post, one per token it names, as in `/v1/proofs`, also after X removed the post; 404 when none is saved. The website opens it at `xglance.xyz/proofs/?post={postId}`. |
 | `GET /health` | `{ "ok": true }`. |
 
 Errors are RFC 9457 problem documents with a `code`: `invalid-request`, `pass-required`, `rate-limited` and `upstream-busy` (both with `Retry-After`), `upstream-unavailable`, `not-found`, `internal-error`.
@@ -175,7 +176,6 @@ Errors are RFC 9457 problem documents with a `code`: `invalid-request`, `pass-re
 - **Per network** (an IPv4 address or IPv6 /64): 300 CoinGecko calls a minute, 1,500 a day, 1,200 requests a minute, and 20 puzzles a minute; puzzles get harder for a network that asks for many in an hour.
 - **All users together:** 450 CoinGecko calls a minute and 16,000 a day, below the CoinGecko plan's limits.
 - **Saves:** 10 a day per pass, 30 per network and 300 in all, while the devnet key holds at least 0.01 SOL.
-- **In the extension:** up to two tokens per post, never from a quoted post.
 
 How the live API is hosted, and how to host your own, is in the README's [Deploying to a VPS](README.md#-deploying-to-a-vps).
 
@@ -185,26 +185,25 @@ All token data comes from the CoinGecko API, called only by the XGlance API.
 
 | What the check shows | CoinGecko endpoint |
 |---|---|
-| Name, price now, supply, top pools, and each top pool's unique buyers and sellers from 5 minutes to 24 hours | `/onchain/networks/solana/tokens/{mint}` |
-| Mint and freeze authority, holder count and spread, GeckoTerminal score | `/onchain/networks/solana/tokens/{mint}/info` |
-| Each pool's locked liquidity and launch curve | `/onchain/networks/solana/pools/multi/{pools}` |
+| Name, price now, supply, when it left its launch curve, top pools, and each top pool's unique buyers and sellers from 5 minutes to 24 hours | `/onchain/networks/solana/tokens/{mint}` |
+| Mint and freeze authority, holder count and spread, GeckoTerminal score, the creator's wallet | `/onchain/networks/solana/tokens/{mint}/info` |
+| Each pool's locked liquidity, launch curve, and USD bought and sold from 5 minutes to 24 hours | `/onchain/networks/solana/pools/multi/{pools}` |
 | Top 10 holders | `/onchain/networks/solana/tokens/{mint}/top_holders` |
-| Price at the moment of the post | `/onchain/networks/solana/tokens/{mint}/trades/range` |
+| Price at the moment of the post, and the big trades in the hour after it | `/onchain/networks/solana/tokens/{mint}/trades/range` |
 | Price chart and peak since the post | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` |
-| Real or copy: the coin CoinGecko lists for the ticker | `/search`, `/coins/{id}` |
+| Real or copy: the coin CoinGecko lists for the ticker, and CoinGecko's notice on it | `/search`, `/coins/{id}` |
 | Other Solana tokens with the same ticker | `/onchain/search/pools` |
 | Holders over time | `/onchain/networks/solana/tokens/{mint}/holders_chart` |
 | Top traders | `/onchain/networks/solana/tokens/{mint}/top_traders` |
 | The author's buys and sells around the post | `/onchain/networks/solana/wallets/{wallet}/trades` |
+| The author's transfers, and trades another wallet signed for them | `/onchain/networks/solana/wallets/{wallet}/transfers` |
+| What the author holds now | `/onchain/wallets/{wallet}/balances` |
 | The price now on the proofs page | `/onchain/simple/networks/solana/token_price/{mints}` |
 | Prices in your currency | `/exchange_rates` |
 
-- **The key stays on the server.** It is sent only to CoinGecko, never follows a redirect, and is never logged. The extension holds a pass, not a key.
-- **Answers are shared.** A popular post costs one set of calls, however many people see it.
-
 ## <img src="assets/icons/shield.svg" width="18" height="18"> How Solana is used
 
-- **Token addresses** come from the post's text and from X's `$TICKER` tags that link `solana:<address>`. A `$TICKER` alone is never looked up, because tickers are not unique on Solana.
+- **Token addresses** come first from what X marks in the post: `$TICKER` tags and price cards, whose search links hold `solana:<address>` and whose logos hold the address in their path. When X marks none, they come from addresses in the post's text. A `$TICKER` alone is never looked up, because tickers are not unique on Solana.
 - **Real liquidity** is measured in SOL, USDC and USDT, the assets a seller can actually take out.
 - **Holders, traders, pools and trades** are Solana on-chain data served by CoinGecko.
 - **Proof of call** is an attestation of the [Solana Attestation Service](https://github.com/solana-foundation/solana-attestation-service) on devnet. It holds the fingerprint of the saved post, the token, the verdict and the price at the post. The API's devnet key signs and pays, so users need no wallet.
@@ -241,6 +240,7 @@ All token data comes from the CoinGecko API, called only by the XGlance API.
 - **The API keeps only saved calls.** It stores nothing about the posts it checks. Only "Save on Solana" keeps a post, with its check, and never who saved it.
 - **The API's own logs hold only its start and stop lines, errors and slow CoinGecko calls,** which can name a post, token or wallet address, but no pass or IP address. The reverse proxy in front of the live API may keep its own access log.
 - **Saved calls are public** at [xglance.xyz/proofs](https://xglance.xyz/proofs/), and stay listed when the post leaves X.
+- **The extension loads token logos from CoinGecko's image hosts** (coin-images.coingecko.com and assets.geckoterminal.com), which see the user's IP address.
 - **The proofs page shows each author's current profile photo.** The visitor's browser asks FxTwitter's public API for it and loads it from X's image server, so both see the visitor's IP address; no referrer is sent.
 - **A pass is not an account:** a random ID, an expiry and a signature.
 - **History stays on your device**, in the browser's storage, and can be cleared in Settings.

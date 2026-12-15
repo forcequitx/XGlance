@@ -1,11 +1,14 @@
 import type { SavedPost, TokenCheck } from '@xglance/shared/api';
 import { WEBSITE } from '@xglance/shared/brand';
+import { explorerAddressUrl } from '@xglance/shared/solana';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { Icon } from '@/components/Icon';
-import { explorerAddressUrl } from '@/lib/config';
 import { sendMessage } from '@/lib/messages';
 import type { SaveFailure } from '@/lib/saves';
+import { checkKey } from '@/lib/storage';
+
+import { checkItem } from './useLookup';
 
 /** A pending save is asked about every 4 seconds for 2 minutes, longer than a devnet transaction takes to land or expire. */
 const POLL_MS = 4000;
@@ -47,8 +50,8 @@ function SaveLabel({ text }: { text: string }) {
 /** Saves the token check of this post on Solana devnet, or links to the saved attestation. A save still being written when the
 check opens is followed until Solana confirms it. */
 export function SaveControl({ check }: { check: TokenCheck }) {
-  const item = { postId: check.postId, handle: check.handle, mint: check.token.mint };
-  const key = `${item.postId}:${item.mint}`;
+  const item = checkItem(check);
+  const key = checkKey(item);
   const [state, setState] = useState<SaveState>({ step: 'loading' });
   /** The post whose answers may still be shown; answers that arrive after the check closes or moves to another post are dropped. */
   const shown = useRef<string | null>(key);
@@ -86,39 +89,40 @@ export function SaveControl({ check }: { check: TokenCheck }) {
       .then((answer) => settle(key, answer, 'failed'));
   };
 
-  if (state.step === 'saved') {
-    const matches = state.saved.status === 'saved';
-    return (
-      <a
-        class={`xg-save ${matches ? '' : 't-warn'}`}
-        href={explorerAddressUrl(state.saved.address)}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={matches ? `Saved publicly on ${SITE} and Solana devnet; opens its record on Solana` : 'The save is missing or changed on Solana; opens where it should be'}
-      >
-        <Icon name={matches ? 'bookmarkFilled' : 'bookmark'} size={12} />
-        <SaveLabel text={matches ? 'Saved' : 'Not on Solana'} />
-      </a>
-    );
-  }
   const failure = state.step === 'ready' ? state.failure : null;
+  const matches = state.step === 'saved' && state.saved.status === 'saved';
+  /** The live region stays mounted while the button turns into the saved link, so "Saved" is announced too. */
   return (
-    <button
-      type="button"
-      class={`xg-save ${failure ? 't-warn' : ''}`}
-      onClick={save}
-      disabled={state.step !== 'ready' || (failure !== null && PERMANENT_FAILURES.has(failure))}
-      title={failure ? FAILURE_TITLE[failure] : `Saves this post and its token check publicly on ${SITE} and Solana devnet`}
-      aria-live="polite"
-    >
-      {state.step === 'saving' ? (
-        <span class="xg-save-spin">
-          <Icon name="history" size={12} />
-        </span>
+    <span class="xg-save-slot" aria-live="polite">
+      {state.step === 'saved' ? (
+        <a
+          class={`xg-save ${matches ? '' : 't-warn'}`}
+          href={explorerAddressUrl(state.saved.address)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={matches ? `Saved publicly on ${SITE} and Solana devnet; opens its record on Solana` : 'The save is missing or changed on Solana; opens where it should be'}
+        >
+          <Icon name={matches ? 'bookmarkFilled' : 'bookmark'} size={12} />
+          <SaveLabel text={matches ? 'Saved' : 'Not on Solana'} />
+        </a>
       ) : (
-        <Icon name="bookmark" size={12} />
+        <button
+          type="button"
+          class={`xg-save ${failure ? 't-warn' : ''}`}
+          onClick={save}
+          disabled={state.step !== 'ready' || (failure !== null && PERMANENT_FAILURES.has(failure))}
+          title={failure ? FAILURE_TITLE[failure] : `Saves this post and its token check publicly on ${SITE} and Solana devnet`}
+        >
+          {state.step === 'saving' ? (
+            <span class="xg-save-spin">
+              <Icon name="history" size={12} />
+            </span>
+          ) : (
+            <Icon name="bookmark" size={12} />
+          )}
+          <SaveLabel text={state.step === 'saving' ? 'Saving…' : failure ? FAILURE_LABEL[failure] : SAVE_LABEL} />
+        </button>
       )}
-      <SaveLabel text={state.step === 'saving' ? 'Saving…' : failure ? FAILURE_LABEL[failure] : SAVE_LABEL} />
-    </button>
+    </span>
   );
 }

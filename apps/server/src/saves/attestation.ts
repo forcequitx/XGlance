@@ -207,7 +207,6 @@ export class DevnetAttestations {
     }
   }
 
-  /** Where a sent transaction is now. */
   async sendState(signature: string, lastValidBlockHeight: number): Promise<SendState> {
     const { value } = await this.rpc.getSignatureStatuses([toSignature(signature)]).send();
     const status = value[0];

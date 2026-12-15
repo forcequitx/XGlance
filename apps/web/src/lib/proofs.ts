@@ -1,5 +1,6 @@
-import type { PostPresence, ProofList, SavedProof, SaveRecord } from '@xglance/shared/api';
+import type { PostPresence, PostProofs, ProofList, SavedProof, SaveRecord } from '@xglance/shared/api';
 import { VERDICT } from '@xglance/shared/verdict';
+import { isPostId, POST_ID_PATTERN } from '@xglance/shared/x-post';
 
 import { API_BASE } from './config';
 
@@ -16,6 +17,31 @@ export async function fetchProofs(before: number | null): Promise<ProofList> {
   if (!res.ok) throw new Error(`XGlance API answered ${res.status}`);
   const page = (await res.json()) as ProofList;
   return { ...page, proofs: page.proofs.filter(isReadable) };
+}
+
+/** The proofs of one post, one per token it names; null when no call from the post is saved, and empty when its saved calls
+cannot be drawn. */
+export async function fetchPostProofs(postId: string): Promise<SavedProof[] | null> {
+  const res = await fetch(`${API_BASE}/v1/proofs/${encodeURIComponent(postId)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`XGlance API answered ${res.status}`);
+  return ((await res.json()) as PostProofs).proofs.filter(isReadable);
+}
+
+/** The query parameter that names the post whose proofs the proofs page shows. */
+export const POST_PARAM = 'post';
+
+/** The address of a post's proofs on this site. */
+export const proofPath = (postId: string) => `/proofs/?${POST_PARAM}=${postId}`;
+
+const POST_IN_LINK = new RegExp(`(?:/status(?:es)?/|[?&]${POST_PARAM}=)(${POST_ID_PATTERN})(?!\\d)`);
+
+/** The post ID in what someone pasted: the ID itself, a link to the post on X or twitter.com, or a link to its proofs here;
+null for anything else. */
+export function postIdFromLink(text: string): string | null {
+  const trimmed = text.trim();
+  if (isPostId(trimmed)) return trimmed;
+  return trimmed.match(POST_IN_LINK)?.[1] ?? null;
 }
 
 /** atob returns one character per byte (codes 0 to 255), so each character's code is that byte. */

@@ -1,9 +1,12 @@
 /** Subscript digits by value; a price writes its run of zeros with them. */
 const SUBSCRIPT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
-const SYMBOLS: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', INR: '₹', NGN: '₦', BRL: 'R$', TRY: '₺' };
+/** The currencies the extension's settings offer, each with the symbol its amounts are written with. */
+const SYMBOLS = { USD: '$', EUR: '€', GBP: '£', INR: '₹', NGN: '₦', BRL: 'R$', TRY: '₺' } as const;
+export type Currency = keyof typeof SYMBOLS;
+export const CURRENCIES = Object.keys(SYMBOLS) as Currency[];
 
 export interface Money {
-  currency: string;
+  currency: Currency;
   /** Units of `currency` per US dollar. */
   rate: number;
 }
@@ -17,7 +20,7 @@ decimal point as a subscript once it reaches four (0.000052 becomes 0.0₄52). *
 export function formatPrice(usd: number | null | undefined, money: Money = USD): string {
   if (usd == null || !Number.isFinite(usd)) return '—';
   const v = usd * money.rate;
-  const sym = SYMBOLS[money.currency] ?? '';
+  const sym = SYMBOLS[money.currency];
   const a = Math.abs(v);
   /** Compared after rounding to cents, so 999.996 reads $1K, not $1000.00. */
   if (Number(a.toFixed(2)) >= 1000) return sym + new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(v);
@@ -47,17 +50,24 @@ export function splitZeroCount(price: string): { head: string; zeros: string; ta
 /** Compact money such as $84K or $1.88B. */
 export function formatMoney(usd: number | null | undefined, money: Money = USD): string {
   if (usd == null || !Number.isFinite(usd)) return '—';
-  const sym = SYMBOLS[money.currency] ?? '';
+  const sym = SYMBOLS[money.currency];
   return sym + new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: usd * money.rate >= 1000 ? 2 : 0 }).format(usd * money.rate);
+}
+
+/** Compact money in which an amount above zero but under one unit of the currency reads <$1, never $0. */
+export function formatNonZeroMoney(usd: number | null | undefined, money: Money = USD): string {
+  if (usd != null && usd > 0 && usd * money.rate < 1) return `<${SYMBOLS[money.currency]}1`;
+  return formatMoney(usd, money);
 }
 
 /** Compact money with a sign and a true minus: +$12K, −$3.4K, $0; under one unit it reads +<$1, never +$0. */
 export function formatSignedMoney(usd: number | null | undefined, money: Money = USD): string {
   if (usd == null || !Number.isFinite(usd)) return '—';
   const sign = usd > 0 ? '+' : usd < 0 ? '−' : '';
-  if (usd !== 0 && Math.abs(usd * money.rate) < 1) return `${sign}<${SYMBOLS[money.currency] ?? ''}1`;
-  return sign + formatMoney(Math.abs(usd), money);
+  return sign + formatNonZeroMoney(Math.abs(usd), money);
 }
+
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Units of a short token amount, largest first: size, suffix and decimals. */
 const AMOUNT_UNITS: Array<[size: number, suffix: string, decimals: number]> = [[1e12, 'T', 2], [1e9, 'B', 2], [1e6, 'M', 2], [1e3, 'K', 1]];
@@ -98,10 +108,11 @@ export function formatShare(pct: number | null | undefined): string {
   return `${Math.floor(Number((pct * 100).toFixed(6))) / 100}%`;
 }
 
-/** Date and time in UTC, with the year only outside the current year: Dec 9, 12:37 or Oct 7, 2024, 00:00. */
-export function formatUtcTime(unixSeconds: number): string {
+/** Date and time in UTC, with the year only outside the current year: Dec 9, 12:37 or Oct 7, 2024, 00:00. `withYear: false`
+leaves the year out always, for a list that spans a few weeks in time order. */
+export function formatUtcTime(unixSeconds: number, { withYear = true } = {}): string {
   const d = new Date(unixSeconds * 1000);
-  const otherYear = d.getUTCFullYear() !== new Date().getUTCFullYear();
+  const otherYear = withYear && d.getUTCFullYear() !== new Date().getUTCFullYear();
   return d.toLocaleString('en-US', { month: 'short', day: 'numeric', ...(otherYear ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
 }
 

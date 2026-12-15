@@ -48,9 +48,10 @@ export async function readSession<T>(keys: string[]): Promise<Array<T | undefine
 const loadsInFlight = new Map<string, Promise<unknown>>();
 
 /** Session cache shared across service-worker restarts and cleared when the browser closes; `ttl` may depend on the
-loaded value. Concurrent loads of a key share one request, and a failed load is not cached. */
-export async function cached<T>(key: string, ttl: number | ((value: T) => number), load: () => Promise<T>): Promise<T> {
-  const hit = await storage.getItem<Cached<T>>(sessionKey(key));
+loaded value. Concurrent loads of a key share one request, and a failed load is not cached. `fresh` skips a stored value and
+stores the new one in its place. */
+export async function cached<T>(key: string, ttl: number | ((value: T) => number), load: () => Promise<T>, fresh = false): Promise<T> {
+  const hit = fresh ? null : await storage.getItem<Cached<T>>(sessionKey(key));
   if (hit && hit.expires > nowSeconds()) return hit.value;
   const pending = loadsInFlight.get(key);
   if (pending) return pending as Promise<T>;

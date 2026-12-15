@@ -11,7 +11,7 @@ const OUTER_LETTERS = ['x', 'g', 'l', 'a', 'n', 'c', 'e'];
 
 const STEPS = [
   { n: 1, title: 'Pin it', text: `Click the puzzle icon in Chrome’s toolbar, then the pin next to ${BRAND}, so its dashboard is one click away.` },
-  { n: 2, title: 'Scroll X as usual', text: 'When a post contains a Solana token address, a token check appears under it: the real token or a copy, the price then and now, and real liquidity.' },
+  { n: 2, title: 'Scroll X as usual', text: 'When a post names a Solana token, a token check appears under it: the real token or a copy, the price then and now, and real liquidity.' },
   { n: 3, title: 'Open a check', text: 'Press the arrow on a token check to see its safety, holders over time, top traders, pools, and whether the author’s own wallet traded it.' },
 ];
 
@@ -27,7 +27,7 @@ export function Welcome() {
           <h1>
             <span>{HEADLINE.lead}</span> <span>{HEADLINE.accent}</span>
           </h1>
-          <p>A token check under every post with a Solana token address: the real token or a copy, the price then and now, and real liquidity.</p>
+          <p>A token check under every post that names a Solana token: the real token or a copy, the price then and now, and real liquidity.</p>
           <div class="w-cta">
             <a class="glass-button" href={X_HOME_URL} target="_blank" rel="noopener noreferrer">
               Open X

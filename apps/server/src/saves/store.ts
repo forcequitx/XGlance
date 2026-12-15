@@ -110,6 +110,16 @@ export class SaveStore {
     return rows.map((columns) => ({ ...toRow(columns), seq: columns.seq }));
   }
 
+  /** Confirmed saves of one post, one per token it names, newest first. */
+  listConfirmedForPost(postId: string): SaveRow[] {
+    const rows = this.db.prepare('SELECT * FROM saves WHERE confirmed_at IS NOT NULL AND post_id = ? ORDER BY rowid DESC').all(postId) as unknown as SaveColumns[];
+    return rows.map(toRow);
+  }
+
+  countConfirmed(): number {
+    return (this.db.prepare('SELECT COUNT(*) AS n FROM saves WHERE confirmed_at IS NOT NULL').get() as { n: number }).n;
+  }
+
   presence(postId: string): PresenceRow | null {
     const row = this.db.prepare('SELECT presence, checked_at, missing_since FROM post_presence WHERE post_id = ?').get(postId) as
       | { presence: PresenceRow['presence']; checked_at: number; missing_since: number | null }

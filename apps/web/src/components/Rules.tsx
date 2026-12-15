@@ -4,7 +4,7 @@ import { riseIn, useMotion } from '../lib/motion';
 the window the server's `token-check/post-trades.ts` reads before a post, and the traders the Traders tab lists. */
 const RULES = [
   { figure: '4×', text: 'Pools that claim more than four times the SOL, USDC and USDT really in them are marked as fake liquidity.' },
-  { figure: '30 days', text: 'The wallets the author linked are checked for buys of the token in the 30 days before the post.' },
+  { figure: '30 days', text: 'The wallets the author linked are checked for buys and transfers of the token in the 30 days before the post.' },
   { figure: 'Top 10', text: 'Each check lists the ten traders who made the most from the token, and what each one bought and sold.' },
 ];
 

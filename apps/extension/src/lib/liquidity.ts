@@ -43,3 +43,6 @@ export function realLiquidityPct(check: TokenCheck): number | null {
   if (!liquidity || liquidity.referenceUsd === null || liquidity.claimedUsd <= 0) return null;
   return Math.min(100, Math.round(((2 * liquidity.referenceUsd) / liquidity.claimedUsd) * 100));
 }
+
+/** A real-liquidity share in words, "under 1%" below 1, since it is rounded to whole percents. */
+export const formatRealLiquidityPct = (pct: number) => (pct < 1 ? 'under 1%' : `${pct}%`);

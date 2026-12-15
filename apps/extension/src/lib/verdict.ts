@@ -1,7 +1,6 @@
 import type { TokenCheck } from '@xglance/shared/api';
 import { formatShare, formatShortAddress } from '@xglance/shared/format';
-
-import type { IconName } from '@/components/Icon';
+import type { IconName } from '@xglance/shared/icons';
 
 import { top10WalletsPct } from './holders';
 import { liquidityState } from './liquidity';
@@ -22,7 +21,7 @@ export function verdictSentence(check: TokenCheck): string {
     case 'lookalike':
       return `This token borrows the name of ${origin.listed?.name} ($${origin.listed?.symbol}), which has no token on Solana.`;
     case 'unlisted':
-      return `No coin called ${sym} is listed on CoinGecko. ${origin.sameTickerCount} token${origin.sameTickerCount === 1 ? ' on Solana uses' : 's on Solana use'} the ticker${origin.creationRank === 1 && origin.sameTickerCount > 1 ? ', and this is the oldest' : ''}.`;
+      return `No coin called ${sym} is listed on CoinGecko. At least ${origin.sameTickerCount} token${origin.sameTickerCount === 1 ? ' on Solana uses' : 's on Solana use'} the ticker${origin.creationRank === 1 && origin.sameTickerCount > 1 ? ', and this is the oldest found' : ''}.`;
   }
 }
 

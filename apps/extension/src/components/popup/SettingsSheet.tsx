@@ -1,9 +1,9 @@
 import { BRAND } from '@xglance/shared/brand';
+import { CURRENCIES, type Currency } from '@xglance/shared/format';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { CURRENCIES, type Currency } from '@/lib/config';
 import { historyItem, settingsItem, type Settings } from '@/lib/storage';
 
 type ToggleKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
@@ -74,9 +74,9 @@ export function SettingsSheet({ settings, historyCount, onClose }: { settings: S
         </button>
         <b>Settings</b>
       </div>
-      <div class="settings-body">
+      <div class="settings-body slim-scroll">
         <SettingsGroup title="On X">
-          <ToggleSetting settings={settings} setting="checksOnPosts" icon="xLogo" title="Token checks under posts" help={`${BRAND} adds a token check under each post that contains a Solana token address.`} />
+          <ToggleSetting settings={settings} setting="checksOnPosts" icon="xLogo" title="Token checks under posts" help={`${BRAND} adds a token check under each post that names a Solana token.`} />
           <ToggleSetting settings={settings} setting="startExpanded" icon="expand" title="Open token checks in full" help="Token checks start open instead of as one line." />
         </SettingsGroup>
         <SettingsGroup title="Look">

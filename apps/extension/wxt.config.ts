@@ -2,7 +2,7 @@ import preact from '@preact/preset-vite';
 import { BRAND, WEBSITE } from '@xglance/shared/brand';
 import { defineConfig } from 'wxt';
 
-import { DEFAULT_API_BASE } from './src/lib/servers';
+import { DEFAULT_API_BASE } from './src/lib/api-base';
 import { LOGO_ORIGINS } from './src/lib/token-logo';
 
 /** The host permission for a server; the build fails for a remote server without HTTPS. */

@@ -1,6 +1,7 @@
 /** CoinGecko's listed coins: reviewed entries, unlike onchain token info, which anyone can publish. */
 import type { ListedCoin } from '@xglance/shared/api';
 
+import { htmlToText } from '../html-text.ts';
 import { DAY_S, HOUR_S } from '../time.ts';
 import type { CoinGecko } from './client.ts';
 
@@ -13,7 +14,13 @@ interface CoinDetail {
   symbol: string;
   platforms?: Record<string, string>;
   image?: { small?: string; thumb?: string };
+  /** HTML, such as a link to a post about a hack. */
+  public_notice?: string | null;
 }
+
+/** CoinGecko's notice as plain text; null when empty. A link keeps its address after its words, since a notice often points to a
+post about the event: "this post (https://x.com/…)". */
+const noticeText = (html: string) => htmlToText(html.replace(/<a\b[^>]*\bhref="(https:[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '$2 ($1)')).trim() || null;
 
 /** Leaves out every part of a coin XGlance does not read, which keeps the answer small. */
 const COIN_FIELDS = 'localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false';
@@ -27,6 +34,7 @@ export async function listedCoin(cg: CoinGecko, id: string): Promise<ListedCoin 
     symbol: coin.symbol.toUpperCase(),
     solanaMint: coin.platforms?.solana || null,
     image: coin.image?.small ?? coin.image?.thumb ?? null,
+    notice: coin.public_notice ? noticeText(coin.public_notice) : null,
   };
 }
 

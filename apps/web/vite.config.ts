@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import preact from '@preact/preset-vite';
 import { defineConfig, type Plugin } from 'vite';
 
-/** The extension's Chrome zip, made by `pnpm --filter @xglance/extension zip`; the site serves it for download. */
+/** The extension's build folder, where `pnpm --filter @xglance/extension zip` writes its Chrome zips. */
 const EXTENSION_OUTPUT = new URL('../extension/.output/', import.meta.url);
 const DOWNLOAD_PATH = 'downloads/xglance-chrome.zip';
 

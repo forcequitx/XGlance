@@ -6,16 +6,18 @@ import { Icon, type IconName } from './Icon';
 export interface TabItem<K extends string> {
   key: K;
   label: string;
-  /** Drawn before the label; on icon tabs the label shows only on the selected tab. */
+  /** Drawn before the label; on a narrow token check the segmented track shows only the icons. */
   icon?: IconName;
 }
 
-/** Classes of the tab row and the panel: the token check's icon tabs, the chip tabs of its holder and Poster sections, or the
-popup's sections. */
+/** Classes of the tab row and the panel: the token check's segmented track, the chip tabs of its holder and Poster sections, or
+the popup's sections. */
 const LOOKS = {
-  icon: { row: 'xg-tabs icon', panel: 'xg-panel' },
-  chip: { row: 'xg-tabs chip', panel: 'xg-panel' },
-  section: { row: 'section-tabs', panel: 'section-panel' },
+  /** The token check's panel scrolls past its maximum height and may hold nothing focusable, so it takes focus itself for the
+  keyboard to scroll it. */
+  segment: { row: 'xg-tabs segment', panel: 'xg-panel slim-scroll', focusable: true },
+  chip: { row: 'xg-tabs chip', panel: 'xg-panel', focusable: false },
+  section: { row: 'section-tabs', panel: 'section-panel slim-scroll', focusable: false },
 };
 
 /** A row of tabs and the selected panel. As in the ARIA tabs pattern, Tab reaches only the selected tab, and the arrow, Home
@@ -42,7 +44,8 @@ export function Tabs<K extends string>({ items, selected, onSelect, look, label,
           </button>
         ))}
       </div>
-      <div class={LOOKS[look].panel} role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${selected}`} key={selected}>
+      {/** A key per tab mounts a new panel on each switch, so every tab opens at its top and plays its opening animation. */}
+      <div class={LOOKS[look].panel} role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${selected}`} key={selected} tabIndex={LOOKS[look].focusable ? 0 : undefined}>
         {children}
       </div>
     </>

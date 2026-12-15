@@ -1,6 +1,5 @@
 /** XGlance token check, used on x.com and inside the popup. */
 
-/** Text for screen readers only. */
 .xg .xg-sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /** Token check status lines: loading and error rows, edged like the one-line check, no shadow. */
@@ -14,19 +13,21 @@
   border-radius: 5px;
 }
 .xg-status-text { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.xg-progress { position: relative; block-size: 2px; margin: 2px 8px 0; border-radius: 2px; background: var(--line); overflow: hidden; }
-.xg-progress::after { content: ''; position: absolute; inset: 0; inline-size: 40%; border-radius: inherit; background: var(--brand); }
-/** One line on a card wider than 440px: when it runs short, only "checked … ago" shortens, so the CoinGecko credit and the actions
-stay whole. A narrower card wraps the actions below the credit. */
+/** While loading, a short brand-coloured stretch of the border runs around the row, shown only when motion is allowed (see the
+motion block below); the rect's size is set in CSS, which follows the row. */
+.xg-status.loading { position: relative; }
+.xg-trace { display: none; position: absolute; inset: -1px; inline-size: calc(100% + 2px); block-size: calc(100% + 2px); overflow: visible; pointer-events: none; }
+.xg-trace rect { x: 0.75px; y: 0.75px; width: calc(100% - 1.5px); height: calc(100% - 1.5px); rx: 5px; fill: none; stroke: var(--brand); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 14 86; }
+/** One line on a card wider than 440px; a narrower card wraps the actions below the CoinGecko credit. */
 .xg-footer { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
 .xg-footer a { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 800; text-decoration: none; }
 .xg-footer a:hover { text-decoration: underline; }
-/** "Data provided by", CoinGecko's logo as the link, then the check's age. */
+/** "Data provided by", then CoinGecko's logo as the link. */
 .xg-source { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px 5px; min-inline-size: 0; white-space: nowrap; }
 .xg-source .coingecko-logo { display: block; }
-.xg-checked { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .xg-footer-actions { display: inline-flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 4px 12px; }
 @container (max-width: 440px) { .xg-footer, .xg-source, .xg-footer-actions { flex-wrap: wrap; } .xg-source { white-space: normal; } }
+.xg-save-slot { display: inline-flex; }
 /** The save button reads like the footer's links; a failure turns it the warning colour, including when it is disabled. */
 .xg .xg-save { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 800; white-space: nowrap; }
 /** The label and a hidden copy of "Save on Solana" share one cell, so the control is never narrower than that. */
@@ -39,14 +40,13 @@ stay whole. A narrower card wraps the actions below the credit. */
 .xg .xg-save.t-warn { color: var(--warn); }
 
 /** Token check colour follows the price since the post: neutral by default and when the change is unknown or 0%, the gain colour
-when the price is above the post's, the loss colour when below. One accent, used softly (8% tint, 4% on the open check, 18% fill,
-30% border), no shadow; the gain and loss colours follow the colour-blind setting. The holder section uses the brand colour. */
+when the price is above the post's, the loss colour when below. The accent is used softly, as tints and thin borders, never as a
+shadow; the gain and loss colours follow the colour-blind setting. */
 .xg { --check-accent: var(--muted); }
 .xg [data-move='up'] { --check-accent: var(--gain); }
 .xg [data-move='down'] { --check-accent: var(--loss); }
 .xg-status,
 .xg-line { border: 1px solid color-mix(in srgb, var(--check-accent) 30%, transparent); background: color-mix(in srgb, var(--check-accent) 8%, var(--solid)); }
-.xg-check { border: 1px solid color-mix(in srgb, var(--check-accent) 30%, transparent); background: color-mix(in srgb, var(--check-accent) 4%, var(--solid)); }
 
 /** The token check in one line, with a square button that opens it. */
 .xg-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-block-size: 40px; padding: 4px 4px 4px 10px; border-radius: 5px; font-size: 13px; font-weight: 800; color: var(--text); }
@@ -57,266 +57,338 @@ when the price is above the post's, the loss colour when below. One accent, used
 .xg .xg-toggle:hover { background: color-mix(in srgb, var(--check-accent) 28%, transparent); }
 .xg-line .xg-toggle { margin-inline-start: auto; }
 
-/** The reader moves along the chart: sideways drags pick points, vertical drags still scroll the page. */
-.xg .chart-box { position: relative; inline-size: 100%; cursor: crosshair; touch-action: pan-y; outline-offset: -2px; }
-.xg .chart { display: block; inline-size: 100%; overflow: visible; }
-.xg .chart .area { fill: var(--chart, var(--brand)); fill-opacity: 0.14; }
-.xg .chart .line { fill: none; stroke: var(--chart, var(--brand)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.xg .chart .base { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.xg .chart-dot { position: absolute; inline-size: 8px; block-size: 8px; margin: -4px 0 0 -4px; border-radius: 50%; pointer-events: none; }
-.xg .chart-dot.peak { background: var(--solid); box-shadow: 0 0 0 2px var(--chart, var(--brand)); }
-.xg .chart-dot.now { background: var(--chart, var(--brand)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--chart, var(--brand)) 25%, transparent); }
-.xg .chart-guide { position: absolute; inset-block: 0; inline-size: 1px; margin-inline-start: -0.5px; background: var(--line-2); pointer-events: none; }
-.xg .chart-dot.picked { inline-size: 10px; block-size: 10px; margin: -5px 0 0 -5px; background: var(--chart, var(--brand)); box-shadow: 0 0 0 2px var(--solid); }
-@media (prefers-reduced-motion: no-preference) {
-  .xg .chart { animation: xg-draw 600ms var(--ease-out) both; }
-}
-@keyframes xg-draw { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px); } }
-
-/** The open token check: a hero with the change since the post over an edge-to-edge chart, icon tabs, then the panel. */
-.xg-check { container-type: inline-size; position: relative; display: grid; border-radius: 7px; overflow: hidden; color: var(--text); }
-.xg-hero { --chart: var(--check-accent); position: relative; padding: 14px 16px 0; }
-.xg-hero-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.xg-identity { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 900; }
-.xg-brand-row { display: flex; align-items: center; gap: 8px; }
-.xg-brand { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 900; }
-.xg-change { margin-block-start: 10px; }
-.xg-change .delta { letter-spacing: -0.03em; }
-/** The line under the change always takes its own row of fixed height, so moving along the chart, whose time and price are longer
-than "since the post", never changes the card's height. */
-.xg-change small { display: block; margin-block-start: 2px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--muted); }
-/** Nearly edge to edge: 6px from the card's sides, so the peak and latest dots (4px radius) stay whole; the latest dot's 4px
-ring can lose up to 2px at the card's edge. */
-.xg-hero .chart-box { inline-size: calc(100% + 20px); margin: 8px -10px 0; }
-
-/** Tabs: icon tabs on the token check (the label shows on the selected one), chip tabs in the holder section and the Poster tab. */
-.xg-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.xg-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; font-size: 12.5px; font-weight: 800; color: var(--muted); transition: color 150ms, background-color 150ms, box-shadow 150ms; }
-.xg-tabs button.on { color: var(--text); }
-.xg-tabs.icon { padding: 10px 16px; border-block-end: 1px solid var(--line-2); }
-.xg-tabs.icon button { block-size: 32px; min-inline-size: 32px; padding: 0 8px; border-radius: 5px; background: var(--surface-2); }
-.xg-tabs.icon button span { display: none; }
-.xg-tabs.icon button.on { padding: 0 12px; background: color-mix(in srgb, var(--check-accent) 18%, transparent); box-shadow: inset 0 -2px 0 var(--check-accent); }
-.xg-tabs.icon button.on span { display: inline; }
-/** On a narrow card the seven tabs draw closer together, so they stay on one row. */
-@container (max-width: 440px) { .xg-tabs.icon { gap: 4px; padding-inline: 12px; } .xg-tabs.icon button { min-inline-size: 30px; padding: 0 7px; } .xg-tabs.icon button.on { padding: 0 9px; } }
-.xg-panel { display: grid; gap: 12px; align-content: start; min-inline-size: 0; }
-.xg-check > .xg-panel { padding: 12px 16px; }
-.xg-check > .xg-footer { min-inline-size: 0; padding: 0 16px 12px; }
-
-/** The container every tab puts its content in: a soft fill and a thin border, with dividers inside instead of loose boxes. */
-.xg-box { min-inline-size: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface-2); }
-
-/** Overview: the figures in two columns, then the verdict in words. */
-.xg-overview { overflow: hidden; }
-.xg-figures { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
-.xg-figures div { min-inline-size: 0; padding: 10px 14px; border-block-end: 1px solid var(--line-2); }
-.xg-figures div:nth-child(odd) { border-inline-end: 1px solid var(--line-2); }
-/** An odd last figure, when the top 10 wallets are unknown, spans the row instead of leaving an empty cell. */
-.xg-figures div:last-child:nth-child(odd) { grid-column: 1 / -1; border-inline-end: 0; }
-.xg-figures dt { font-size: 11.5px; font-weight: 700; color: var(--faint); }
-.xg-figures dd { margin: 2px 0 0; font-size: 14px; font-weight: 900; }
-.xg-verdict-text { margin: 0; padding: 12px 14px; font-size: 13px; line-height: 19px; font-weight: 600; }
-
-.xg-safety { display: grid; padding: 2px 14px; }
-.xg-safety-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-block-start: 1px solid var(--line-2); font-size: 12.5px; font-weight: 700; }
-.xg-safety-row:first-child { border-block-start: 0; }
-.xg-safety-row span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted); }
-.xg-safety-row span svg { color: var(--faint); }
-.xg-safety-row b { font-weight: 900; text-align: end; }
-
-/** Empty, loading and failed panels keep a minimum height so the token check never shrinks to a single line. */
-.xg-empty { display: grid; place-content: center; justify-items: center; gap: 6px; min-block-size: 176px; padding: 18px 16px; border: 1px dashed var(--line-2); border-radius: 6px; text-align: center; background: var(--surface-2); }
-.xg-empty-icon { display: grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%; color: var(--text); background: color-mix(in srgb, var(--check-accent) 18%, transparent); }
-.xg-empty b { font-size: 13.5px; font-weight: 900; }
-.xg-empty p { max-inline-size: 36ch; margin: 0; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--muted); }
-.xg-no-chart { display: grid; place-items: center; block-size: 70px; margin-block-start: 8px; padding: 0 12px; border-block-start: 1px dashed var(--line-2); font-size: 12px; font-weight: 600; text-align: center; color: var(--faint); }
-
 /** An address that copies on click; a fixed minimum width gives every short address the same width, so columns line up. */
-.xg .xg-copy { display: inline-flex; align-items: center; gap: 4px; min-inline-size: 7.5em; margin: -2px -4px; padding: 2px 4px; border-radius: 4px; font-size: inherit; font-weight: 700; letter-spacing: 0.01em; color: var(--text); transition: color 150ms, background-color 150ms; }
+.xg .xg-copy { display: inline-flex; align-items: center; gap: 4px; min-inline-size: 7.5em; margin: -2px -4px; padding: 2px 4px; border-radius: 4px; font-size: inherit; font-weight: 800; letter-spacing: 0.01em; white-space: nowrap; color: var(--text); transition: color 150ms, background-color 150ms; }
 .xg .xg-copy svg { color: var(--faint); }
 .xg .xg-copy:hover { background: color-mix(in srgb, var(--check-accent) 14%, transparent); }
 .xg .xg-copy.copied svg { color: var(--gain); }
 .xg .xg-copy.failed svg { color: var(--warn); }
 
-/** Traders table and pools list, each under a caption. */
-.xg-caption { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
-.xg-caption.spread { justify-content: flex-start; text-align: start; }
-.xg-caption.spread > :last-child { margin-inline-start: auto; }
-/** A figure's tone, from the shared `.xg .t-*` classes, outranks this plain colour. */
-.xg-caption b { font-weight: 900; color: var(--text); }
-/** The caption spans the box with a rule under it, as the pools caption does; `--pad` is the box's side padding it reaches across. */
-.xg-traders { --pad: 14px; display: grid; gap: 8px; padding: 0 var(--pad) 6px; }
-.xg-traders > .xg-caption { margin-inline: calc(-1 * var(--pad)); padding: 10px 14px; border-block-end: 1px solid var(--line-2); }
-.xg-table { inline-size: 100%; border-collapse: collapse; font-size: 12px; font-weight: 700; }
-.xg-table th { padding: 4px 6px; border-block-end: 1px solid var(--line); font-size: 11px; font-weight: 800; color: var(--faint); text-align: end; white-space: nowrap; }
-.xg-table td { padding: 5px 6px; border-block-end: 1px solid var(--line); text-align: end; white-space: nowrap; }
-.xg-table :is(th, td):nth-child(-n + 2) { text-align: start; }
-.xg-table td:first-child { inline-size: 18px; color: var(--faint); }
-.xg-table td:nth-child(n + 4) { font-weight: 900; }
-.xg-table tr:last-child td { border-block-end: 0; }
-/** On a narrow card the table stays inside the container by giving up side padding and the rank column; the rows stay in rank
-order. */
-@container (max-width: 440px) { .xg-table { font-size: 11.5px; } .xg-table :is(th, td) { padding-inline: 3px; } .xg-traders { --pad: 6px; } .xg-traders .xg-table :is(th, td):first-child { display: none; } }
-/** Pools: what they claim and hold on top, then one row per pool. */
-.xg-pools { display: grid; overflow: hidden; }
-.xg-pools > .xg-caption { padding: 10px 14px; }
-/** A pool's name, DEX and address on the left; its value, its SOL, USDC or USDT, and its lock on the right. */
-.xg-pool { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 14px; border-block-start: 1px solid var(--line-2); }
-.xg-pool > span { display: grid; gap: 2px; min-inline-size: 0; }
-.xg-pool > span.end { justify-items: end; text-align: end; flex: 0 1 auto; max-inline-size: 58%; }
-.xg-pool b { font-size: 13px; font-weight: 900; }
-.xg-pool-name { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 900; text-decoration: none; }
-.xg-pool-name svg { color: var(--faint); }
-.xg-pool-name:hover { color: var(--check-accent); text-decoration: underline; }
-.xg-pool .xg-copy { justify-self: start; font-size: 11.5px; }
-.xg-pool small { font-size: 11.5px; font-weight: 600; color: var(--muted); }
-.xg-pool small.xg-pool-lock { display: flex; align-items: flex-start; justify-content: flex-end; gap: 4px; }
-.xg-pool-lock svg { flex: none; margin-block-start: 3px; }
+/** The open token check. `--pad` is the side padding every part shares, so the header, the tabs and each tab's content start and
+end on the same edges; `--spine` is the accent line of the header's post marker and the Overview's centre spine. */
+.xg-check { --pad: 18px; --spine: color-mix(in srgb, var(--check-accent) 40%, var(--line-2)); container-type: inline-size; position: relative; display: grid; border: 1px solid color-mix(in srgb, var(--check-accent) 28%, transparent); border-radius: 10px; overflow: hidden; color: var(--text); background: var(--solid); }
+@container (max-width: 440px) { .xg-check > * { --pad: 12px; } }
 
-/** Holder section: Holders (count tiles), Share held (ring) and Over time (table), in the brand colour. */
-.xg-holders { --holder-accent: var(--brand); --chip-accent: var(--holder-accent); --share-pool: color-mix(in srgb, var(--muted) 55%, transparent); --share-wallets: var(--brand); --share-ranks11to20: var(--pink); --share-ranks21to40: var(--sky); --share-rest: color-mix(in srgb, var(--brand) 22%, var(--surface-2)); display: grid; gap: 12px; }
-.xg-tabs.chip button { block-size: 30px; padding: 0 12px; border-radius: 5px; background: var(--surface-2); }
-/** Chip tabs fill with the --chip-accent of the section around them. */
-.xg-tabs.chip button.on { color: var(--solid); background: var(--chip-accent); }
+/** Header: the brand and the close button balance each other around the centred token; the change and its line sit on the centre
+over the chart, with the author at the left and the check's age at the right under it. */
+.xg-hero { --chart: var(--check-accent); display: grid; gap: 10px; padding: 14px var(--pad) 0; }
+/** The two sides share the room equally and never shrink below their content, so the token stays centred; a long symbol shortens
+instead (its title gives it in full). */
+.xg-hero-top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 8px; }
+.xg-brand { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-size: 13px; }
+.xg-identity { display: inline-flex; align-items: center; gap: 7px; min-inline-size: 0; font-size: 15px; font-weight: 900; }
+.xg .xg-hero .xg-toggle { justify-self: end; border: 1px solid var(--line-2); border-radius: 8px; color: var(--muted); background: none; transition: border-color 150ms, color 150ms; }
+.xg .xg-hero .xg-toggle:hover { border-color: color-mix(in srgb, var(--check-accent) 45%, transparent); color: var(--text); background: none; }
+.xg-change { display: grid; justify-items: center; gap: 4px; margin-block-start: 2px; }
+.xg-change .delta { letter-spacing: -0.03em; line-height: 1; }
+/** The line under the change has a fixed height, so moving along the chart, whose time and price are longer than "since the
+post", never changes the card's height. */
+.xg-change small { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--muted); }
+.xg-hero-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.xg-hero-foot span { display: inline-flex; align-items: center; gap: 5px; min-inline-size: 0; }
+.xg-hero-foot svg { flex: none; color: var(--faint); }
 
-/** Holders view: the count on top, then a cell per timeframe; the 1px gaps over the line colour draw the dividers. */
-.xg-holder-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; overflow: hidden; background: var(--line-2); }
-.xg-holder-total { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--surface-2); }
-.xg-holder-total span { font-size: 12px; font-weight: 800; color: var(--muted); }
-.xg-holder-total b { font-size: 28px; font-weight: 900; line-height: 1; color: var(--holder-accent); }
-.xg-holder-tile { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-inline-size: 0; padding: 10px 14px; color: var(--text); background: var(--surface-2); }
-.xg-holder-tile.up { background: color-mix(in srgb, var(--gain) var(--tint), var(--surface-2)); }
-.xg-holder-tile.down { background: color-mix(in srgb, var(--loss) var(--tint), var(--surface-2)); }
-.xg-holder-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-inline-size: 0; }
-.xg-holder-tile-top small { font-size: 12px; font-weight: 800; white-space: nowrap; }
-.xg-tag { margin-inline-start: auto; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; line-height: 14px; white-space: nowrap; color: var(--text); background: color-mix(in srgb, var(--solid) 70%, transparent); box-shadow: inset 0 0 0 1px var(--line-2); }
-.xg-holder-tile b { align-self: end; font-size: clamp(17px, 4.6cqi, 22px); font-weight: 900; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
-.xg-holder-tile b.na { font-size: 12px; font-weight: 800; letter-spacing: 0; white-space: normal; color: var(--muted); }
+/** The reader moves along the chart: sideways drags pick points, vertical drags still scroll the page. Inset 5px on each side so
+the dots at the ends stay whole. */
+.xg .chart-box { position: relative; inline-size: calc(100% - 10px); margin-inline: 5px; cursor: crosshair; touch-action: pan-y; outline-offset: 2px; }
+.xg .chart { display: block; inline-size: 100%; overflow: visible; }
+.xg .chart .line { fill: none; stroke: var(--chart, var(--brand)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.xg .chart .base { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.xg .chart-post { position: absolute; inset-block: 0; inline-size: 0; border-inline-start: 1px dashed var(--spine); pointer-events: none; }
+.xg .chart-dot { position: absolute; inline-size: 9px; block-size: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; pointer-events: none; }
+.xg .chart-dot.post { border: 2px solid var(--chart, var(--brand)); background: var(--solid); }
+.xg .chart-dot.now { background: var(--chart, var(--brand)); }
+.xg .chart-guide { position: absolute; inset-block: 0; inline-size: 1px; margin-inline-start: -0.5px; background: var(--line-2); pointer-events: none; }
+.xg .chart-dot.picked { inline-size: 11px; block-size: 11px; margin: -5.5px 0 0 -5.5px; border: 2px solid var(--solid); background: var(--chart, var(--brand)); }
+.xg-no-chart { display: grid; place-items: center; block-size: 64px; padding: 0 12px; border-block-end: 1px dashed var(--line-2); font-size: 12px; font-weight: 600; text-align: center; color: var(--faint); }
 
-/** Share held: the ring and its legend, then the supply figures. */
-.xg-share-box { display: grid; gap: 12px; padding: 14px; }
-.xg-share { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; }
-.xg-donut { position: relative; inline-size: 150px; block-size: 150px; }
-.xg-donut svg { display: block; }
-.xg-donut circle.arc { fill: none; stroke-width: 18; transform: rotate(-90deg); transform-origin: 75px 75px; stroke-dasharray: var(--arc-length) 1000; stroke-dashoffset: var(--arc-offset); }
-.xg-donut .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.xg-donut .mid b { font-weight: 900; line-height: 1; }
-.xg-donut .mid span { margin-block-start: 3px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
-.xg-legend { display: grid; gap: 7px; }
-.xg-legend div { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+/** Tabs: on the token check, one segmented track of seven equal parts whose thumb slides to the chosen tab (labels under the icons,
+icons alone on a narrow card); the holder views and the Poster's wallets take equal buttons in a framed row. */
+.xg-tabs button { min-inline-size: 0; font-weight: 800; color: var(--muted); transition: color 200ms, background-color 160ms, border-color 160ms; }
+.xg-tabs button.on { color: var(--text); }
+.xg-tabs.segment { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 12px var(--pad) 14px; padding: 3px; border: 1px solid var(--line-2); border-radius: 10px; }
+.xg-tabs.segment::before { content: ''; position: absolute; inset-block: 3px; inset-inline-start: 3px; inline-size: calc((100% - 6px) / 7); border: 1px solid color-mix(in srgb, var(--check-accent) 30%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--check-accent) 10%, transparent); translate: calc(var(--tab-index) * 100%) 0; }
+.xg-tabs.segment button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; block-size: 46px; border-radius: 7px; font-size: 11px; }
+.xg-tabs.segment button.on svg { color: var(--check-accent); }
+@container (max-width: 440px) { .xg-tabs.segment button { block-size: 36px; } .xg-tabs.segment button span { display: none; } }
+.xg-tabs.chip,
+.xg-switch { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); }
+.xg-switch { grid-auto-flow: row; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.xg .xg-tabs.chip button,
+.xg .xg-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-inline-size: 0; min-block-size: 28px; padding: 2px 6px; border: 1px solid transparent; border-radius: 7px; font-size: 12px; font-weight: 800; text-align: center; color: var(--muted); }
+.xg .xg-tabs.chip button.on,
+.xg .xg-switch button.on { color: var(--text); border-color: color-mix(in srgb, var(--check-accent) 45%, transparent); background: color-mix(in srgb, var(--check-accent) 10%, transparent); }
+.xg-section-inner > .xg-switch { background: var(--solid); }
+@container (max-width: 440px) { .xg-switch.windows { grid-template-columns: repeat(3, minmax(0, 1fr)); } .xg .xg-tabs.chip button, .xg .xg-switch button { font-size: 11.5px; } }
+.xg-panel { display: grid; gap: 10px; align-content: start; min-inline-size: 0; }
+/** Every tab's content shares one maximum height and scrolls inside it, so no tab grows the card past it; nothing inside scrolls
+on its own. The scrollbar's 6px gutter is kept on both sides, so the content keeps the header's edges whether or not it scrolls. */
+.xg-check > .xg-panel { position: relative; max-block-size: 440px; padding: 0 calc(var(--pad) - 6px) 14px; border-block-end: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; outline-offset: -2px; }
+.xg-check > .xg-footer { min-inline-size: 0; padding: 10px var(--pad) 12px; }
+
+/** Loading, empty and failed panels, and the Pools tab's with its empty gauge: one dashed box with its icon, title and reason
+centred, at least 200px tall, so the token check never shrinks to one line. */
+.xg-empty,
+.xg-gauge-state { display: grid; place-content: center; justify-items: center; gap: 6px; min-block-size: 200px; padding: 20px 16px; border: 1px dashed var(--line-2); border-radius: 10px; text-align: center; background: var(--surface-2); }
+.xg-section .xg-empty { min-block-size: 176px; background: none; }
+.xg-empty-icon { display: grid; place-items: center; inline-size: 44px; block-size: 44px; margin-block-end: 4px; border: 1px solid color-mix(in srgb, var(--check-accent) 28%, transparent); border-radius: 10px; color: var(--check-accent); background: color-mix(in srgb, var(--check-accent) 8%, transparent); }
+.xg .xg-retry { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 6px; padding: 7px 14px; border-radius: 6px; font-size: 12.5px; font-weight: 800; color: var(--text); background: color-mix(in srgb, var(--check-accent) 18%, transparent); transition: background-color 150ms var(--ease-out); }
+.xg .xg-retry:hover { background: color-mix(in srgb, var(--check-accent) 28%, transparent); }
+.xg .xg-section-inner > .xg-retry { justify-self: start; }
+.xg-empty-icon.warn,
+.xg-section-icon.warn { border-color: color-mix(in srgb, var(--warn) 30%, transparent); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+:is(.xg-empty, .xg-gauge-state) b { font-size: 14px; font-weight: 900; line-height: 1.3; }
+:is(.xg-empty, .xg-gauge-state) p { max-inline-size: 36ch; margin: 0; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--muted); }
+.xg-skeleton { display: grid; justify-items: center; gap: 6px; inline-size: min(220px, 100%); margin-block-start: 6px; }
+.xg-skeleton i { inline-size: 100%; block-size: 8px; border-radius: 4px; background: var(--line-2); }
+.xg-skeleton i:nth-child(2) { inline-size: 76%; }
+.xg-skeleton i:nth-child(3) { inline-size: 52%; }
+
+/** Overview: the figures in mirrored pairs on a centre spine, then the verdict centred under its icon and CoinGecko's notice. */
+.xg-overview { display: grid; gap: 16px; padding-block-start: 2px; }
+.xg-mirror { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+/** Each cell takes two rows, label and value, through subgrid, so a label that wraps keeps both values of its pair on one line. */
+.xg-mirror > div { position: relative; grid-row: span 2; display: grid; grid-template-rows: subgrid; row-gap: 4px; align-content: start; min-inline-size: 0; padding-block: 8px; }
+.xg-mirror > .left { justify-items: end; padding-inline-end: 14px; border-inline-end: 1px solid var(--spine); text-align: end; }
+.xg-mirror > .right { justify-items: start; padding-inline-start: 14px; text-align: start; }
+.xg-mirror > .mid { grid-column: 1 / -1; justify-items: center; text-align: center; }
+/** A node on the spine where each pair's labels meet. */
+.xg-mirror > .right::before { content: ''; position: absolute; inset-block-start: 11px; inset-inline-start: -4px; inline-size: 7px; block-size: 7px; rotate: 45deg; border: 1px solid var(--spine); background: var(--solid); }
+.xg-mirror dt { max-inline-size: 100%; font-size: 11.5px; font-weight: 800; line-height: 14px; color: var(--faint); overflow-wrap: anywhere; }
+.xg-mirror dd { max-inline-size: 100%; margin: 0; font-size: 15px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+.xg-verdict { display: grid; justify-items: center; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--line); text-align: center; }
+.xg-verdict-ring { display: grid; place-items: center; inline-size: 30px; block-size: 30px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 50%; }
+.xg-verdict > p { max-inline-size: 48ch; margin: 0; font-size: 13px; line-height: 19px; font-weight: 700; overflow-wrap: anywhere; }
+/** CoinGecko's notice on the coin; a long address in it wraps anywhere. */
+.xg-verdict > .xg-notice { max-inline-size: none; justify-self: stretch; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--warn) 7%, transparent); font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--muted); }
+.xg-notice svg { margin-inline-end: 5px; vertical-align: -2px; color: var(--warn); }
+.xg-notice b { font-weight: 800; color: var(--text); }
+
+/** Safety: tiles on a dotted panel. The score leads; the other five share their rows (label, value, explanation) through subgrid,
+three over two, or two by two with the last spanning on a narrow card. */
+.xg-safety { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line-2); border-radius: 10px; background-color: var(--bg); background-image: radial-gradient(circle, var(--line-2) 1px, transparent 1px); background-position: 7px 7px; background-size: 14px 14px; }
+.xg-tile { min-inline-size: 0; border: 1px solid var(--line-2); border-radius: 8px; background: var(--solid); }
+.xg-tile .lab { display: flex; align-items: center; gap: 7px; min-inline-size: 0; font-size: 11.5px; font-weight: 800; line-height: 1.3; color: var(--faint); }
+.xg-tile-icon { display: grid; place-items: center; flex: none; inline-size: 22px; block-size: 22px; border-radius: 6px; color: var(--muted); background: var(--surface-2); }
+.xg-score { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; padding: 13px 14px; }
+.xg-score > b { font-size: 26px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; text-align: end; }
+.xg-score > p { grid-column: 1 / -1; margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.xg-meter { grid-column: 1 / -1; display: flex; block-size: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.xg-meter i { display: block; border-radius: 3px; }
+.xg-meter .f-up { background: var(--gain); }
+.xg-meter .f-down { background: var(--loss); }
+.xg-meter .f-flat { background: var(--faint); }
+.xg-tile-set { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.xg-tile-set > .xg-tile { grid-column: span 2; grid-row: span 3; display: grid; grid-template-rows: subgrid; row-gap: 5px; align-content: start; padding: 11px 12px; }
+.xg-tile-set > .xg-tile:nth-child(n + 4) { grid-column: span 3; }
+.xg-tile-set b { font-size: 15px; font-weight: 900; line-height: 1.25; overflow-wrap: break-word; }
+.xg-tile-set .sub { font-size: 11.5px; font-weight: 600; line-height: 1.35; color: var(--faint); }
+@container (max-width: 440px) {
+  .xg-safety { padding: 10px; }
+  .xg-score > b { font-size: 22px; }
+  .xg-tile-set > .xg-tile, .xg-tile-set > .xg-tile:nth-child(n + 4) { grid-column: span 3; padding: 10px; }
+  .xg-tile-set > .xg-tile:last-child { grid-column: 1 / -1; }
+}
+
+/** Section cards (Holders, Traders, Buyers and Poster): a header strip with an icon box, the title and a status pill, over a body whose
+lines and figures start on the icon box's edge. */
+.xg-section { display: grid; grid-template-rows: auto 1fr; min-inline-size: 0; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); }
+.xg-section-head { display: grid; grid-template-columns: 26px minmax(0, 1fr) fit-content(48%); align-items: center; gap: 8px; min-block-size: 42px; padding: 7px 12px; border-block-end: 1px solid var(--line); border-start-start-radius: 9px; border-start-end-radius: 9px; background: var(--glass); }
+.xg-section-head h3 { grid-column: 2; margin: 0; min-inline-size: 0; font-size: 13px; font-weight: 800; line-height: 18px; color: var(--text); overflow-wrap: anywhere; }
+/** On a narrow card a long pill takes its own line under the title, starting where the title starts. */
+@container (max-width: 440px) { .xg-section-head:has(> .xg-pill.long) { grid-template-columns: 26px minmax(0, 1fr); row-gap: 6px; } .xg-section-head > .xg-pill.long { grid-area: 2 / 2; justify-self: start; } }
+.xg-section-icon { display: grid; place-items: center; inline-size: 26px; block-size: 26px; border: 1px solid color-mix(in srgb, var(--check-accent) 28%, transparent); border-radius: 7px; color: var(--check-accent); background: color-mix(in srgb, var(--check-accent) 8%, transparent); }
+/** The body opens from no height; the inner wrapper clips while it does. */
+.xg-section-body { display: grid; grid-template-rows: 1fr; min-inline-size: 0; }
+.xg-section-body > div { min-block-size: 0; min-inline-size: 0; overflow: clip; }
+.xg-section-inner { display: grid; gap: 10px; align-content: start; padding: 12px; }
+.xg-section-inner:has(> .xg-trade-list) { padding: 0; }
+.xg-section.tall { min-block-size: 200px; }
+.xg-section.tall .xg-section-body > div { display: grid; }
+.xg-section.tall .xg-section-inner { align-content: center; }
+/** A status pill in its tone's colour on a faint tint of it; its text wraps when the room runs out. */
+.xg-pill { --pill: var(--muted); grid-column: 3; justify-self: end; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-inline-size: 0; min-block-size: 22px; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--pill) 30%, transparent); border-radius: 11px; color: var(--pill); background: color-mix(in srgb, var(--pill) 9%, transparent); font-size: 11.5px; font-weight: 800; line-height: 15px; text-align: center; overflow-wrap: anywhere; }
+.xg-pill > span { min-inline-size: 0; }
+.xg-pill svg { flex: none; }
+.xg-pill.p-up { --pill: var(--gain); }
+.xg-pill.p-down { --pill: var(--loss); }
+.xg-pill.p-warn { --pill: var(--warn); }
+.xg-pill.address { padding: 1px 7px 1px 9px; color: var(--text); }
+.xg-section-line { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; margin: 0; font-size: 12.5px; font-weight: 600; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
+.xg-section-line > span:first-child { display: grid; place-items: center; block-size: 18px; color: var(--faint); }
+.xg-section-line.faint { color: var(--faint); }
+.xg-section-line.warn, .xg-section-line.warn > span:first-child { font-weight: 800; color: var(--warn); }
+.xg-section-line + .xg-section-line { margin-block-start: -4px; }
+
+/** Figure cells on a 12-unit grid; every cell takes the set's rows (label, value, line) through subgrid. */
+.xg-figs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
+.xg-fig { grid-column: span var(--sw); grid-row: span var(--rows); display: grid; grid-template-rows: subgrid; row-gap: 3px; align-content: start; min-inline-size: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); }
+.xg-fig .lab { display: flex; align-items: center; gap: 5px; min-inline-size: 0; font-size: 11.5px; font-weight: 700; line-height: 15px; color: var(--muted); }
+.xg-fig .lab > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.xg-fig .lab svg { flex: none; color: var(--faint); }
+.xg-fig .val { --size: 15px; font-size: var(--size); font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+.xg-figs.large .val { --size: 19px; line-height: 1.2; letter-spacing: -0.01em; }
+/** One number that must keep to one line: its box is a size container, and the number shrinks to its width (--n is its length). */
+.xg-fig .val.fit { container-type: inline-size; white-space: nowrap; overflow-wrap: normal; }
+.xg-fig .val.fit > span { font-size: min(var(--size), 100cqi / (var(--n) * 0.64)); }
+.xg-fig .sub { font-size: 11.5px; font-weight: 600; line-height: 15px; color: var(--faint); overflow-wrap: anywhere; }
+.xg-fig.tint.up { border-color: color-mix(in srgb, var(--gain) 26%, transparent); background: color-mix(in srgb, var(--gain) var(--tint), var(--solid)); }
+.xg-fig.tint.down { border-color: color-mix(in srgb, var(--loss) 26%, transparent); background: color-mix(in srgb, var(--loss) var(--tint), var(--solid)); }
+.xg-fig.na { border-style: dashed; background: transparent; }
+@container (max-width: 440px) { .xg-fig { grid-column: span var(--sn); padding: 8px 10px; } .xg-figs.large .val { --size: 17px; } }
+
+/** Holders: one big number, the supply as one bar split by share over its legend, a table of the count over time. */
+.xg-holders { --share-pool: color-mix(in srgb, var(--muted) 55%, transparent); --share-wallets: var(--brand); --share-ranks11to20: var(--pink); --share-ranks21to40: var(--sky); --share-rest: color-mix(in srgb, var(--brand) 26%, var(--surface-2)); display: grid; gap: 10px; }
+.xg-big { display: grid; justify-items: center; gap: 2px; padding-block: 2px; text-align: center; }
+.xg-big b { font-size: 28px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.xg-big b svg { margin-inline: 6px; vertical-align: -1px; color: var(--faint); }
+.xg-big span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.xg-share-bar { display: flex; gap: 2px; block-size: 14px; }
+.xg-share-bar i { min-inline-size: 3px; border-radius: 3px; }
+.xg-legend { display: grid; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); }
+.xg-legend div { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-block-size: 30px; padding: 4px 11px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.xg-legend div + div { border-block-start: 1px solid var(--line); }
 .xg-legend i { inline-size: 10px; block-size: 10px; border-radius: 3px; }
-.xg-legend b { color: var(--text); font-weight: 900; }
-.xg-legend p { margin: 4px 0 0; }
-.xg-concentration { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 900; white-space: nowrap; }
-.xg-concentration.up { color: var(--gain); background: color-mix(in srgb, var(--gain) 14%, transparent); }
-.xg-concentration.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
-.xg-concentration.down { color: var(--loss); background: color-mix(in srgb, var(--loss) 14%, transparent); }
-.xg-supply-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 6px; padding-block-start: 10px; border-block-start: 1px solid var(--line); }
-.xg-supply-figures div { display: grid; gap: 1px; font-size: 11px; font-weight: 700; color: var(--muted); }
-.xg-supply-figures b { font-size: 15px; font-weight: 900; color: var(--text); }
-.xg-supply-figures small { font-size: 11px; font-weight: 700; color: var(--faint); }
-@container (max-width: 440px) { .xg-share { grid-template-columns: 1fr; justify-items: center; } .xg-legend { inline-size: 100%; } }
+.xg-legend b { font-weight: 900; color: var(--text); }
+/** The tables of the Holders, Buyers and Traders tabs share one framed box and one header style. */
+:is(.xg-table, .xg-pool-counts, .xg-trader-table) { padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 12.5px; font-weight: 700; }
+:is(.xg-table th, .xg-pool-counts > div:first-child, .xg-trader-table > div:first-child) { font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
+.xg-table { inline-size: 100%; border-spacing: 0; }
+.xg-table th { block-size: 28px; padding: 0 0 0 12px; text-align: end; }
+.xg-table td { block-size: 32px; padding: 0 0 0 12px; border-block-start: 1px solid var(--line); text-align: end; white-space: nowrap; }
+.xg-table :is(th, td):first-child { padding-inline-start: 0; text-align: start; }
 
-.xg-timeline { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 12px 14px; }
-.xg-timeline-ranges { display: grid; align-content: start; gap: 2px; padding-inline-end: 8px; border-inline-end: 1px solid var(--line); }
-.xg-timeline-ranges button { block-size: 30px; padding: 0 10px; border-radius: 4px; font-size: 12px; font-weight: 800; text-align: start; white-space: nowrap; color: var(--muted); transition: color 150ms, background-color 150ms, box-shadow 150ms; }
-.xg-timeline-ranges button.on { color: var(--text); background: color-mix(in srgb, var(--holder-accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--holder-accent); }
-.xg-timeline-main { display: grid; gap: 8px; min-inline-size: 0; }
-.xg-timeline-summary b { font-size: 16px; font-weight: 900; }
-.xg-timeline-summary span { margin-inline-start: 6px; font-size: 12px; font-weight: 800; }
-.xg-timeline table { inline-size: 100%; border-collapse: collapse; font-size: 12.5px; font-weight: 700; }
-.xg-timeline th { padding: 0 0 6px; text-align: end; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
-.xg-timeline td { padding: 7px 0; text-align: end; border-block-start: 1px solid var(--line); }
-.xg-timeline :is(th, td):first-child { text-align: start; }
-@container (max-width: 440px) { .xg-timeline { grid-template-columns: 80px 1fr; gap: 10px; } .xg-timeline-ranges button { padding: 0 8px; } }
+/** Buyers: each pool's counts in a table whose columns every row takes through subgrid; on a narrow card a pool's name takes its own
+line over four equal number columns. */
+.xg-pool-counts { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); column-gap: 12px; }
+.xg-pool-counts > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-block-size: 32px; padding-block: 6px; border-block-start: 1px solid var(--line); }
+.xg-pool-counts > div:first-child { min-block-size: 28px; padding-block: 0; border: 0; }
+.xg-pool-counts > div > * { min-inline-size: 0; text-align: end; white-space: nowrap; }
+.xg-pool-counts > div > :first-child { display: grid; gap: 1px; text-align: start; white-space: normal; }
+.xg-pool-counts b { font-weight: 900; overflow-wrap: anywhere; }
+.xg-pool-counts small { font-size: 11px; font-weight: 700; color: var(--faint); }
+@container (max-width: 440px) {
+  .xg-pool-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; padding-inline: 10px; font-size: 12px; }
+  .xg-pool-counts > div { row-gap: 4px; }
+  .xg-pool-counts > div:first-child > :first-child { display: none; }
+  .xg-pool-counts > div > :first-child { grid-column: 1 / -1; }
+}
+/** Big trades while loading or failed: about the height of the two figures. */
+.xg-wait { display: grid; place-content: center; justify-items: center; gap: 8px; min-block-size: 86px; padding: 10px; border: 1px dashed var(--line-2); border-radius: 8px; font-size: 12.5px; font-weight: 600; text-align: center; color: var(--muted); }
+.xg-wait > svg { color: var(--warn); }
+.xg-wait .xg-skeleton { inline-size: 160px; margin: 0; }
 
-/** Buyers: the time windows down the left, as in the holder timeline, beside each pool's counts. */
-.xg-buyers { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 14px; padding: 12px 14px; }
-.xg-buyers-windows { display: grid; align-content: start; gap: 2px; padding-inline-end: 8px; border-inline-end: 1px solid var(--line); }
-.xg-buyers-windows button { block-size: 30px; padding: 0 10px; border-radius: 4px; font-size: 12px; font-weight: 800; text-align: start; white-space: nowrap; color: var(--muted); transition: color 150ms, background-color 150ms, box-shadow 150ms; }
-.xg-buyers-windows button.on { color: var(--text); background: color-mix(in srgb, var(--check-accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--check-accent); }
-.xg-buyers table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; font-weight: 800; }
-.xg-buyers th { padding: 0 0 6px; text-align: end; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
-.xg-buyers td { padding: 7px 0; text-align: end; border-block-start: 1px solid var(--line); }
-.xg-buyers :is(th, td):first-child { inline-size: 40%; text-align: start; }
-.xg-buyers :is(th, td):not(:first-child) { padding-inline-start: 6px; }
-.xg-buyers td:first-child b,
-.xg-buyers td:first-child small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.xg-buyers td:first-child small { font-size: 11px; font-weight: 700; color: var(--faint); }
-@container (max-width: 440px) { .xg-buyers th { font-size: 10px; letter-spacing: 0.02em; } .xg-buyers :is(th, td):first-child { inline-size: 34%; } .xg-buyers { grid-template-columns: 1fr; gap: 10px; } .xg-buyers-windows { grid-template-columns: repeat(3, 1fr); padding: 0 0 8px; border-inline-end: 0; border-block-end: 1px solid var(--line); } .xg-buyers-windows button { padding: 0 8px; text-align: center; } }
+/** Poster: the wallet buttons, then its sections; a wallet with no trades lists the period in a small table. */
+.xg-poster { display: grid; gap: 10px; min-inline-size: 0; }
+.xg-key-values { display: grid; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); }
+.xg-key-values > div { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-block-size: 32px; padding: 4px 11px 4px 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.xg-key-values > div + div { border-block-start: 1px solid var(--line); }
+.xg-key-values > div > svg { justify-self: end; color: var(--check-accent); }
+.xg-key-values b { font-weight: 900; text-align: end; color: var(--text); }
+/** The list's columns belong to the list and every row takes them through subgrid; a long list scrolls with the tab. */
+.xg-trade-list { --row: 30px; display: grid; grid-template-columns: auto minmax(0, 1fr) 16px auto auto; column-gap: 10px; align-content: start; padding: 4px 12px; }
+.xg-trade-list > .row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; block-size: var(--row); border-block-start: 1px solid var(--line); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.xg-trade-list > :first-child, .xg-trade-list > .post + .row { border-block-start: 0; }
+.xg-trade-list .kind { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
+.xg-trade-list b { font-weight: 900; text-align: end; }
+.xg-trade-list > .row > b:last-child { min-inline-size: 40px; }
+.xg-trade-list .via { display: grid; place-items: center; color: var(--faint); }
+.xg-trade-list .time { text-align: end; color: var(--muted); }
+.xg-trade-list > .post { grid-column: 1 / -1; display: grid; place-items: center; block-size: var(--row); border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent); border-radius: 7px; color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, transparent); font-size: 12px; font-weight: 800; }
+.xg-trade-list > .post span { display: inline-flex; align-items: center; gap: 6px; }
+@container (max-width: 440px) { .xg-trade-list { column-gap: 7px; padding-inline: 10px; } .xg-trade-list > .row { font-size: 12px; } .xg-trade-list .kind { gap: 3px; } }
 
-/** Marks the post author's own wallets in the traders table. */
-.xg-own-tag { display: block; inline-size: fit-content; margin-block-start: 2px; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 800; color: var(--text); background: color-mix(in srgb, var(--check-accent) 18%, transparent); }
+/** Traders: a table whose columns every row takes through subgrid: the rank in a small box, the wallet, its buys and sells, then
+realised and unrealised profit; on a narrow card the buys and sells move under the wallet. The author's handle takes its own line
+under its row, from the wallet column to the end, so a long handle never squeezes the numbers. */
+.xg-trader-table { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto auto; column-gap: 10px; }
+.xg-trader-table > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-block-size: 40px; padding-block: 5px; border-block-start: 1px solid var(--line); }
+.xg-trader-table > div:first-child { min-block-size: 28px; padding-block: 4px; border: 0; }
+.xg-trader-table > div > * { min-inline-size: 0; text-align: end; white-space: nowrap; }
+.xg-trader-table > div > :nth-child(-n + 2) { text-align: start; }
+/** The wallet's heading may take two lines on a narrow card, where it also names the buys and sells under each wallet. */
+.xg-trader-table > div:first-child > :nth-child(2) { white-space: normal; }
+.xg-trader-table b { font-weight: 900; }
+.xg-trader-table > div:not(:first-child) .wide, .xg-trader-table .who > .narrow { color: var(--muted); }
+.xg-trader-table .narrow { display: none; }
+.xg-trader-table .rank { display: grid; place-items: center; inline-size: 22px; block-size: 22px; border: 1px solid var(--line-2); border-radius: 6px; font-size: 11px; font-weight: 800; text-align: center; color: var(--muted); }
+.xg-trader-table .own .rank { border-color: color-mix(in srgb, var(--check-accent) 45%, transparent); color: var(--check-accent); background: color-mix(in srgb, var(--check-accent) 10%, transparent); }
+.xg-trader-table .who { display: grid; justify-items: start; gap: 2px; }
+.xg-trader-table .own-line { grid-column: 2 / -1; text-align: start; white-space: normal; }
+.xg-own-tag { display: inline-block; max-inline-size: 100%; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--check-accent) 30%, transparent); border-radius: 5px; color: var(--text); background: color-mix(in srgb, var(--check-accent) 9%, transparent); font-size: 10.5px; font-weight: 800; line-height: 15px; overflow-wrap: anywhere; }
+@container (max-width: 440px) {
+  .xg-trader-table { grid-template-columns: 22px minmax(0, 1fr) auto auto; column-gap: 8px; padding-inline: 10px; font-size: 12px; }
+  .xg-trader-table .wide { display: none; }
+  .xg-trader-table > div:first-child .narrow { display: inline; }
+  .xg-trader-table .who > .narrow { display: block; font-size: 11.5px; }
+}
 
-/** Poster tab: wallet chips, then the chosen wallet in one container: what it did around the post, its rank and what it bought
-and sold side by side, then its trades with the post marked. */
-.xg-poster { --chip-accent: var(--brand); display: grid; gap: 10px; min-inline-size: 0; }
-.xg-poster-card { display: grid; overflow: hidden; }
-/** The card's top: the brand badge beside the wallet, the verdict and the lines under it. */
-.xg-poster-head { display: flex; align-items: flex-start; gap: 12px; padding: 14px; }
-.xg-poster-text { display: grid; gap: 3px; min-inline-size: 0; }
-:is(.xg-poster-text, .xg-poster-figures, .xg-poster-list) small { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
-.xg-poster-text > b { font-size: 17px; font-weight: 900; line-height: 1.25; }
-.xg-poster-text > span, .xg-poster-figures > div > span { font-size: 12px; font-weight: 600; color: var(--muted); }
-.xg-poster-text > .checked { margin-block-start: 3px; color: var(--faint); }
-/** Bought and sold side by side, with the rank first when the wallet has one; the 1px gaps over the line colour draw the dividers. */
-.xg-poster-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-block: 1px solid var(--line-2); background: var(--line-2); }
-.xg-poster-figures.ranked { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.xg-poster-figures > div { display: grid; align-content: start; gap: 3px; min-inline-size: 0; padding: 10px 14px; background: var(--surface-2); }
-.xg-poster-figures b { font-size: 20px; font-weight: 900; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.xg-poster-list { display: grid; gap: 4px; padding: 10px 14px; }
-@container (max-width: 440px) { .xg-poster-figures.ranked { grid-template-columns: 1fr 1fr; } .xg-poster-figures.ranked > div:first-child { grid-column: 1 / -1; } }
-/** A wallet with no trades in the period: a title over one small table of the wallet, each half of the period, and its rank. */
-.xg-poster-empty { display: grid; align-content: center; justify-items: center; gap: 8px; min-block-size: 176px; padding: 20px 16px; }
-.xg-poster-empty > b { font-size: 14px; font-weight: 900; line-height: 1.3; text-align: center; }
-.xg-poster-halves { display: grid; inline-size: min(100%, 300px); border: 1px solid var(--line-2); border-radius: 6px; background: var(--solid); }
-.xg-poster-halves > div { display: flex; align-items: center; gap: 8px; min-inline-size: 0; padding: 6px 12px; font-size: 12.5px; font-weight: 700; }
-.xg-poster-halves > div + div { border-block-start: 1px solid var(--line); }
-.xg-poster-halves > div > svg { flex: none; color: var(--brand); }
-.xg-poster-halves > div > span { min-inline-size: 0; color: var(--muted); }
-.xg-poster-halves > div > :last-child { margin-inline-start: auto; }
-.xg-poster-halves b { font-weight: 900; white-space: nowrap; }
-.xg-poster-ratio { display: flex; block-size: 6px; margin-block-start: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--loss) 16%, transparent); }
-.xg-poster-ratio i { background: var(--loss); }
-/** 7.5 rows show, so the cut row shows there is more. */
-.xg-poster-trades { --row: 28px; max-block-size: calc(var(--row) * 7.5); overflow-y: auto; overscroll-behavior: contain; }
-.xg-poster-trades::-webkit-scrollbar { width: 6px; }
-.xg-poster-trades::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--line-2); }
-.xg-poster-trades::-webkit-scrollbar-button { display: none; }
-@supports not selector(::-webkit-scrollbar) { .xg-poster-trades { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; } }
-.xg-poster-trades > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 10px; align-items: center; block-size: var(--row); padding-inline-end: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; border-block-start: 1px solid var(--line); }
-.xg-poster-trades > div:first-child { border-block-start: 0; }
-.xg-poster-trades > div > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.xg-poster-trades b { font-weight: 900; text-align: end; }
-.xg-poster-trades .post { font-weight: 800; color: var(--brand); }
-/** Loading, empty and failed: one centred container keeps the panel's height; while loading, two placeholders pulse below it. */
-.xg-poster-state { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-block-size: 196px; }
-.xg-poster-state .lead { grid-column: 1 / -1; display: grid; align-content: center; justify-items: center; gap: 6px; min-block-size: 140px; padding: 18px 16px; text-align: center; }
-.xg-poster-state.loading .lead { min-block-size: 0; }
-.xg-poster-state .lead b { font-size: 14px; font-weight: 900; line-height: 1.3; }
-.xg-poster-state .lead p { max-inline-size: 36ch; margin: 0; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--muted); }
-.xg-poster-badge { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border-radius: 8px; color: var(--solid); background: var(--brand); }
-.xg-poster-state .ghost { min-block-size: 46px; }
+/** Pools: a semicircle gauge of the real liquidity against what the pools claim, beside ruled rows (centred over them on a narrow
+card), then a card per pool. */
+.xg-pools { display: grid; gap: 10px; }
+.xg-gauge { display: grid; justify-items: center; align-content: start; gap: 3px; inline-size: 150px; text-align: center; }
+.xg-gauge .dial { position: relative; inline-size: 140px; block-size: 76px; }
+.xg-gauge svg { display: block; inline-size: 140px; block-size: 76px; overflow: visible; }
+.xg-gauge path { fill: none; stroke-width: 11; }
+.xg-gauge .track { stroke: var(--line); }
+.xg-gauge .fill { stroke: var(--brand); }
+.xg-gauge .fill.t-warn { stroke: var(--warn); }
+.xg-gauge .reading { position: absolute; inset-inline: 0; inset-block-end: 2px; display: grid; justify-items: center; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+.xg-gauge span.reading { color: var(--brand); }
+.xg-gauge .label { max-inline-size: 100%; font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.xg-gauge .sub { max-inline-size: 100%; font-size: 12px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.xg-gauge-lead { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 20px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); }
+.xg-ruled-rows { display: grid; min-inline-size: 0; }
+/** A ruled row: icon, label at the start, value at the end; a value too long for the row moves under the label. */
+.xg-ruled { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-block: 8px; border-block-start: 1px solid var(--line); }
+.xg-ruled-rows > .xg-ruled:first-child { border-block-start: 0; }
+.xg-ruled .icon { display: grid; place-items: center; flex: none; inline-size: 18px; block-size: 19px; align-self: start; color: var(--faint); }
+.xg-ruled .icon.t-up { color: var(--gain); }
+.xg-ruled .icon.t-warn { color: var(--warn); }
+.xg-ruled > span:not(.icon) { min-inline-size: 0; font-size: 12.5px; font-weight: 700; line-height: 19px; color: var(--muted); overflow-wrap: anywhere; }
+.xg-ruled > b { min-inline-size: 0; margin-inline-start: auto; font-size: 14px; font-weight: 900; line-height: 19px; text-align: end; overflow-wrap: anywhere; }
+.xg-pool-card { display: grid; min-inline-size: 0; border: 1px solid var(--line-2); border-radius: 10px; }
+.xg-pool-card .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 10px 16px; border-block-end: 1px solid var(--line); }
+.xg-pool-card .head a { min-inline-size: 0; font-size: 13.5px; font-weight: 900; text-decoration: none; overflow-wrap: anywhere; }
+.xg-pool-card .head a:hover { text-decoration: underline; }
+.xg-pool-card .head a svg { margin-inline-start: 5px; color: var(--faint); }
+.xg-pool-card .head b { margin-inline-start: auto; font-size: 16px; font-weight: 900; }
+.xg-pool-card .xg-ruled-rows { padding: 0 16px 2px; }
+.xg-pool-card .xg-ruled { padding-block: 7px; }
+@container (max-width: 440px) {
+  .xg-gauge-lead { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; padding: 14px 12px 8px; }
+  .xg-gauge-lead .xg-ruled-rows { justify-self: stretch; }
+  .xg-pool-card .head, .xg-pool-card .xg-ruled-rows { padding-inline: 12px; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
+  .xg .chart { animation: xg-draw 600ms var(--ease-out) both; }
   .xg-check { animation: xg-rise 320ms var(--ease-spring) both; }
   .xg-panel { animation: xg-fade 240ms ease-out both; }
-  .xg-donut circle.arc { animation: xg-arc-in 900ms var(--ease-out) both; }
-  .xg-timeline tbody tr { animation: xg-row-in 380ms ease-out both; }
-  .xg-timeline tbody tr:nth-child(2) { animation-delay: 50ms; }
-  .xg-timeline tbody tr:nth-child(3) { animation-delay: 100ms; }
-  .xg-timeline tbody tr:nth-child(4) { animation-delay: 150ms; }
-  .xg-progress::after { animation: xg-load 1.2s var(--ease-out) infinite; }
-  .xg-empty.loading .xg-empty-icon { animation: xg-pulse 1.2s ease-in-out infinite alternate; }
-  .xg-poster-state .ghost { animation: xg-rise 420ms var(--ease-out) both, xg-ghost 1.2s ease-in-out 420ms infinite alternate; }
+  .xg-trace { display: block; }
+  .xg-trace rect { animation: xg-trace 1.8s linear infinite; }
+  .xg-tabs.segment::before { transition: translate 420ms var(--ease-out); }
   .xg-save-spin { animation: xg-turn 900ms linear infinite; }
+  .xg-skeleton i, .xg-empty.loading .xg-empty-icon { animation: xg-pulse 1.1s ease-in-out infinite alternate; }
+  .xg-mirror > div { animation: xg-fade 300ms var(--ease-out) both; }
+  .xg-tile { animation: xg-pop 320ms var(--ease-spring) both; }
+  .xg-tile-set > .xg-tile:nth-child(1) { animation-delay: 28ms; }
+  .xg-tile-set > .xg-tile:nth-child(2) { animation-delay: 56ms; }
+  .xg-tile-set > .xg-tile:nth-child(3) { animation-delay: 84ms; }
+  .xg-tile-set > .xg-tile:nth-child(4) { animation-delay: 112ms; }
+  .xg-tile-set > .xg-tile:nth-child(5) { animation-delay: 140ms; }
+  .xg-meter i { animation: xg-fill 520ms var(--ease-out) 120ms both; }
+  .xg-section { animation: xg-fade 200ms ease-out both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .xg-section-body { animation: xg-open 300ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms + 40ms); }
+  .xg-gauge .fill { animation: xg-sweep 560ms var(--ease-out) both; }
 }
+@keyframes xg-draw { from { clip-path: inset(-5px 100% -5px -5px); } to { clip-path: inset(-5px); } }
 @keyframes xg-turn { to { rotate: 360deg; } }
 @keyframes xg-rise { from { opacity: 0; translate: 0 6px; } }
 @keyframes xg-fade { from { opacity: 0; translate: 0 4px; } }
-@keyframes xg-arc-in { from { stroke-dasharray: 0 1000; } }
-@keyframes xg-row-in { from { opacity: 0; translate: -6px 0; } }
-@keyframes xg-load { from { translate: -100% 0; } to { translate: 250% 0; } }
-@keyframes xg-pulse { to { opacity: 0.45; scale: 0.9; } }
-@keyframes xg-ghost { to { opacity: 0.45; } }
+@keyframes xg-trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes xg-pulse { to { opacity: 0.4; } }
+@keyframes xg-pop { from { opacity: 0; scale: 0.94; } }
+@keyframes xg-fill { from { clip-path: inset(0 100% 0 0); } }
+@keyframes xg-open { from { grid-template-rows: 0fr; } }
+@keyframes xg-sweep { from { stroke-dasharray: 0 100; } }

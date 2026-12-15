@@ -1,7 +1,8 @@
-import { MAX_ITEMS_PER_REQUEST, type ExchangeRates, type TokenActivity, type TokenCheckError, type TokenCheckRequestItem, type TokenCheckResponse, type TokenCheckResult } from '@xglance/shared/api';
+import { MAX_ITEMS_PER_REQUEST, type BigTrades, type ExchangeRates, type TokenActivity, type TokenCheckError, type TokenCheckRequestItem, type TokenCheckResponse, type TokenCheckResult } from '@xglance/shared/api';
+import { CURRENCIES } from '@xglance/shared/format';
 
 import { ApiError, readApiError } from './api-error';
-import { API_BASE, CURRENCIES, REQUEST_TIMEOUT_MS } from './config';
+import { API_BASE, REQUEST_TIMEOUT_MS } from './config';
 import { dropPass, getPass } from './pass';
 import { cached, readSession, writeSession } from './session-cache';
 import { addToHistory, checkKey } from './storage';
@@ -16,6 +17,9 @@ const RATES_TTL_S = 1800;
 /** Holder history and top traders change slowly; an answer missing a part is asked again sooner. */
 const ACTIVITY_TTL_S = 600;
 const PARTIAL_ACTIVITY_TTL_S = 60;
+/** Big trades of an hour after a post that is still running are asked again after a minute; an hour that has ended does not change. */
+const OPEN_HOUR_TTL_S = 60;
+const CLOSED_HOUR_TTL_S = 3600;
 /** How long the API is left alone after a 429 or 503 that names no Retry-After. */
 const DEFAULT_BUSY_S = 30;
 
@@ -84,7 +88,8 @@ export async function getTokenChecks(items: TokenCheckRequestItem[]): Promise<To
     const hit = hits[n];
     if (hit) results.set(key, Promise.resolve(hit));
     else if (checksInFlight.has(key)) results.set(key, checksInFlight.get(key)!);
-    else missing.push(item);
+    /** The same post can be on screen twice; it is asked about once. */
+    else if (!missing.some((other) => checkKey(other) === key)) missing.push(item);
   });
   if (missing.length) {
     const fetching = fetchChecks(missing);
@@ -104,9 +109,17 @@ export async function getTokenChecks(items: TokenCheckRequestItem[]): Promise<To
   return Promise.all(items.map((item) => results.get(checkKey(item))!));
 }
 
-/** Holder history and top traders for an opened token check; null when the request fails. */
-export function getTokenActivity(mint: string): Promise<TokenActivity | null> {
-  return cached(`activity:${mint}`, (a: TokenActivity) => (a.partial ? PARTIAL_ACTIVITY_TTL_S : ACTIVITY_TTL_S), () => request<TokenActivity>(`/v1/tokens/${encodeURIComponent(mint)}/activity`)).catch(() => null);
+/** Holder history and top traders for an opened token check; null when the request fails. `fresh` asks the API again instead of
+using the cached answer, for a reader who presses Try again. */
+export function getTokenActivity(mint: string, fresh = false): Promise<TokenActivity | null> {
+  return cached(`activity:${mint}`, (a: TokenActivity) => (a.partial ? PARTIAL_ACTIVITY_TTL_S : ACTIVITY_TTL_S), () => request<TokenActivity>(`/v1/tokens/${encodeURIComponent(mint)}/activity`), fresh).catch(() => null);
+}
+
+/** Big trades of the token in the hour after the post; null when the request fails. */
+export function getBigTrades({ postId, mint }: TokenCheckRequestItem): Promise<BigTrades | null> {
+  return cached(`big-trades:${postId}:${mint}`, (trades: BigTrades) => (trades.to === null ? OPEN_HOUR_TTL_S : CLOSED_HOUR_TTL_S), () =>
+    request<BigTrades>(`/v1/big-trades/${encodeURIComponent(postId)}/${encodeURIComponent(mint)}`),
+  ).catch(() => null);
 }
 
 /** Units of each supported currency per US dollar. */

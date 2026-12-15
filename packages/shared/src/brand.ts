@@ -2,7 +2,7 @@
 export const BRAND = 'XGlance';
 /** The headline on the popup, the welcome page and the website, in two parts: the second is drawn in the accent colour. */
 export const HEADLINE = { lead: 'Check a token', accent: 'before you ape in.' } as const;
-/** The product's website, set as the manifest's homepage. */
+/** The product's website: the manifest's homepage, and the site the save button names. */
 export const WEBSITE = 'https://xglance.xyz';
 
 /** The XGlance mark in a 64 by 64 box: an open eyelid and its pupil in the main tone, three glance lines above in the second. */

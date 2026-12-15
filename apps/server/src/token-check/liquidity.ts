@@ -63,16 +63,32 @@ const percent = (value: string | number | null | undefined) => {
   return n === null ? null : Math.min(100, Math.max(0, n));
 };
 
-/** Adds each pool's locked liquidity and launch-curve state from CoinGecko's pool data. A pool missing from `list`, or every pool
-when the call failed, gets null for both, read as not reported. */
-export function withPoolLocks(liquidity: LiquidityFacts, list: PoolList | null): LiquidityFacts {
+/** The pool's buy and sell volume in each window; a window missing either side is left out, so a partial answer never reads as
+zero. Null when no window is complete. */
+function poolVolume(attributes: PoolResource['attributes'] | undefined): PoolFacts['volume'] {
+  const volume: NonNullable<PoolFacts['volume']> = {};
+  for (const span of TRADE_WINDOWS) {
+    const [boughtUsd, soldUsd] = [parseNumber(attributes?.buy_volume_usd?.[span]), parseNumber(attributes?.sell_volume_usd?.[span])];
+    if (boughtUsd !== null && soldUsd !== null) volume[span] = { boughtUsd, soldUsd };
+  }
+  return Object.keys(volume).length ? volume : null;
+}
+
+/** Adds each pool's locked liquidity, launch-curve state and buy and sell volume from CoinGecko's pool data. A pool missing from
+`list`, or every pool when the call failed, gets null for each, read as not reported. */
+export function withPoolDetails(liquidity: LiquidityFacts, list: PoolList | null): LiquidityFacts {
   const byAddress = new Map((list?.data ?? []).map((pool) => [pool.attributes.address, pool.attributes]));
   return {
     ...liquidity,
     pools: liquidity.pools.map((pool) => {
       const attributes = byAddress.get(pool.address);
       const launchpad = attributes?.launchpad_details;
-      return { ...pool, lockedPct: percent(attributes?.locked_liquidity_percentage), launchpad: launchpad ? { graduationPct: percent(launchpad.graduation_percentage), completed: launchpad.completed === true } : null };
+      return {
+        ...pool,
+        lockedPct: percent(attributes?.locked_liquidity_percentage),
+        launchpad: launchpad ? { graduationPct: percent(launchpad.graduation_percentage), completed: launchpad.completed === true } : null,
+        volume: poolVolume(attributes),
+      };
     }),
   };
 }

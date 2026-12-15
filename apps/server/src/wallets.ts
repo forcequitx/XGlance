@@ -31,6 +31,7 @@ const isLinkedWallet = (w: unknown): w is LinkedWallet => {
 one GET with its key, sent only when it is set up and an opened check asks. The pass ID and caller's address let it limit per user
 and per network. An answer of any other shape is refused, so it never reaches the extension. */
 export async function lookupLinkedWallets(source: NonNullable<Config['wallets']>, handle: string, passId: string, clientIp: string): Promise<LinkedWallets> {
+  /** A redirect is refused, not followed, so the key and the caller's details never go to another address. */
   const res = await fetch(`${source.url}/v1/linked-wallets/${encodeURIComponent(handle)}`, {
     headers: { authorization: `Bearer ${source.key}`, 'x-install-id': passId, 'x-forwarded-for': clientIp },
     redirect: 'manual',

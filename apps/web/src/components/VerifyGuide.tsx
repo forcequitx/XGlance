@@ -1,7 +1,7 @@
-import { isSolanaAddress } from '@xglance/shared/solana';
+import { explorerAddressUrl, isSolanaAddress } from '@xglance/shared/solana';
 import { useState } from 'preact/hooks';
 
-import { ATTESTATION_PROGRAM, explorerAddressUrl, XGLANCE_CREDENTIAL, XGLANCE_SCHEMA, XGLANCE_SIGNER } from '../lib/config';
+import { ATTESTATION_PROGRAM, XGLANCE_CREDENTIAL, XGLANCE_SCHEMA, XGLANCE_SIGNER } from '../lib/config';
 import { Icon } from './Icon';
 
 const FACTS = [

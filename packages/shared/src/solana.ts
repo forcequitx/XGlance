@@ -65,3 +65,6 @@ export const REFERENCE_MINTS: Readonly<Record<string, string>> = {
 
 /** A token address that can be checked: a Solana address other than SOL, USDC and USDT. */
 export const isTokenMint = (text: string) => isSolanaAddress(text) && !REFERENCE_MINTS[text];
+
+/** A Solana devnet account on Solscan; saved posts are attestations on devnet. */
+export const explorerAddressUrl = (address: string) => `https://solscan.io/account/${encodeURIComponent(address)}?cluster=devnet`;

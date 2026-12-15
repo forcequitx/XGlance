@@ -25,8 +25,32 @@ async function fetchLogo(url: string): Promise<string | null> {
     void res.body?.cancel();
     return null;
   }
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  return bytes.length && bytes.length <= MAX_LOGO_BYTES ? `data:${type};base64,${toBase64(bytes)}` : null;
+  const bytes = await readAtMost(res, MAX_LOGO_BYTES);
+  return bytes?.length ? `data:${type};base64,${toBase64(bytes)}` : null;
+}
+
+/** The body's bytes, or null once it passes `limit`; reading stops there, so a body sent without a Content-Length is never held
+whole. */
+async function readAtMost(res: Response, limit: number): Promise<Uint8Array | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    size += part.value.length;
+    if (size > limit) {
+      void reader.cancel();
+      return null;
+    }
+    chunks.push(part.value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
 }
 
 /** X's page policy blocks images from other hosts but allows data URLs, so logos shown on X are inlined here. */

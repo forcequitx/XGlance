@@ -7,8 +7,8 @@ import { readSession, writeSession } from './session-cache';
 /** A save confirmed on Solana does not change, so its answer is reused for 10 minutes. */
 const SAVED_TTL_S = 600;
 
-/** Why a save failed. busy: a save limit is used up, or saving is paused (429 or 503). gone: X's embed shows no such post or
-token (404). refused: the API refused the post (400): it does not name the token, or its author differs. failed: anything else. */
+/** Why a save failed. busy: a save limit is used up, or saving is paused (429 or 503). gone: X shows no such post, or no token is
+at the address (404). refused: the API refused the post (400): it does not name the token, or its author differs. failed: anything else. */
 export type SaveFailure = 'busy' | 'gone' | 'refused' | 'failed';
 
 const saveKey = ({ postId, mint }: Pick<TokenCheckRequestItem, 'postId' | 'mint'>) => `save:${postId}:${mint}`;
@@ -19,13 +19,14 @@ async function cacheIfSaved(saved: SavedPost): Promise<SavedPost> {
   return saved;
 }
 
-/** The post's saved token check as its attestation on Solana shows it now; null when it is not saved or the lookup failed. */
-export async function getSavedPost(item: TokenCheckRequestItem): Promise<SavedPost | null> {
+/** The post's saved token check as its attestation on Solana shows it now; null when it is not saved (404), `failed` when the
+lookup failed, so a saved post is never offered to be saved again as if it were new. */
+export async function getSavedPost(item: TokenCheckRequestItem): Promise<SavedPost | 'failed' | null> {
   const [hit] = await readSession<SavedPost>([saveKey(item)]);
   if (hit) return hit;
   return request<SavedPost>(`/v1/saves/${encodeURIComponent(item.postId)}/${encodeURIComponent(item.mint)}`, {}, 'save-lookups')
     .then(cacheIfSaved)
-    .catch(() => null);
+    .catch((e: unknown) => (e instanceof ApiError && e.status === 404 ? null : 'failed'));
 }
 
 /** Saves the post's token check on Solana; the answer is `pending` until Solana confirms it. */

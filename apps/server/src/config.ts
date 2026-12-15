@@ -36,8 +36,8 @@ function keypairBytes(text: string): Uint8Array {
   return Uint8Array.from(bytes as number[]);
 }
 
-/** A setting's address, which must be HTTPS, as the CoinGecko and wallet-lookup keys travel in request headers; a loopback
-address may use HTTP, for local testing. */
+/** A setting's address, which must be HTTPS, as keys travel in request headers or, for some RPC providers, in the address
+itself; a loopback address may use HTTP, for local testing. */
 function secureUrl(name: string, value: string): string {
   const url = new URL(value);
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);

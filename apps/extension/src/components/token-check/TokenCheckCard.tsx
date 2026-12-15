@@ -21,12 +21,12 @@ export function TokenCheckCard({ state, money, startOpen }: { state: CardState; 
   };
   if (state.status === 'loading') {
     return (
-      <div aria-busy="true">
-        <div class="xg-status">
-          <Logo small />
-          <span class="xg-status-text">{BRAND} is checking this token…</span>
-        </div>
-        <div class="xg-progress" />
+      <div class="xg-status loading" aria-busy="true">
+        <svg class="xg-trace" aria-hidden="true">
+          <rect pathLength="100" />
+        </svg>
+        <Logo small />
+        <span class="xg-status-text">{BRAND} is checking this token…</span>
       </div>
     );
   }

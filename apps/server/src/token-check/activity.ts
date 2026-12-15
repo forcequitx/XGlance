@@ -58,11 +58,23 @@ async function holderHistory(cg: CoinGecko, mint: string, settle: Settle): Promi
   };
 }
 
-async function topTraderList(cg: CoinGecko, mint: string, settle: Settle): Promise<TopTrader[] | null> {
-  const res = await settle(topTraders(cg, mint));
-  const list = res?.data.attributes.traders;
-  if (!list) return null;
-  return list.map((t) => ({ address: t.address, realizedUsd: parseNumber(t.realized_pnl_usd), unrealizedUsd: parseNumber(t.unrealized_pnl_usd), buys: t.total_buy_count ?? 0, sells: t.total_sell_count ?? 0 }));
+/** The top traders; `tracked` is false when CoinGecko answers that it keeps no list for the token, unlike a failed call, which
+leaves the traders unknown. */
+async function topTraderList(cg: CoinGecko, mint: string, settle: Settle): Promise<{ traders: TopTrader[] | null; tracked: boolean }> {
+  const res = await settle(topTraders(cg, mint).then((answer) => ({ answer })));
+  if (res && !res.answer) return { traders: null, tracked: false };
+  const list = res?.answer?.data.attributes.traders;
+  if (!list) return { traders: null, tracked: true };
+  const traders = list.map((t) => ({
+    address: t.address,
+    realizedUsd: parseNumber(t.realized_pnl_usd),
+    unrealizedUsd: parseNumber(t.unrealized_pnl_usd),
+    buys: t.total_buy_count ?? 0,
+    sells: t.total_sell_count ?? 0,
+    bought: parseNumber(t.total_buy_token_amount) ?? 0,
+    sold: parseNumber(t.total_sell_token_amount) ?? 0,
+  }));
+  return { traders, tracked: true };
 }
 
 /** Holder history and top traders for one token; each part is null on its own when its CoinGecko call fails, and `partial`
@@ -75,7 +87,7 @@ export async function tokenActivity(cg: CoinGecko, mint: string): Promise<TokenA
       failure = e;
       return null;
     });
-  const [history, traders] = await Promise.all([holderHistory(cg, mint, settle), topTraderList(cg, mint, settle)]);
+  const [history, { traders, tracked }] = await Promise.all([holderHistory(cg, mint, settle), topTraderList(cg, mint, settle)]);
   if (failure && !history && !traders) throw failure;
-  return { holderHistory: history, traders, partial: failure !== null };
+  return { holderHistory: history, traders, tradersTracked: tracked, partial: failure !== null };
 }
