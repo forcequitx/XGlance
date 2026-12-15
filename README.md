@@ -224,6 +224,8 @@ pnpm typecheck
 
 It type-checks the shared package, the API, the extension and the website, and prints `Done` for each.
 
+GitHub runs the same checks on every push and pull request to `main` ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)): it installs the packages from the lockfile, type-checks, builds the extension and the website, and checks the setup script.
+
 ## <img src="assets/icons/sliders.svg" width="18" height="18"> Configuration
 
 Each app reads its own file. `.env` files are git-ignored; copy `apps/server/.env.example` and `apps/extension/.env.example`. The website needs an `apps/web/.env` only to set `VITE_API_BASE`.
