@@ -11,10 +11,10 @@
 
 Solana · CoinGecko API · Solana Attestation Service · MIT
 
-[Overview](#-overview) · [Why we built it](#-why-we-built-xglance) · [Hackathon fit](#-hackathon-fit) · [Try it as a judge](#-try-it-as-a-judge) · [How it works](#-how-it-works) · [Quick start](#-quick-start) · [Tests](#-run-the-tests) · [Configuration](#-configuration) · [Deploying](#-deploying-to-a-vps) · [License](#-license)
+[Overview](#-overview) · [Why we built it](#-why-we-built-xglance) · [Hackathon fit](#-hackathon-fit) · [Try it as a judge](#-try-it-as-a-judge) · [How it works](#-how-it-works) · [CoinGecko API](#-how-the-coingecko-api-is-used) · [Solana](#-how-solana-is-used) · [Quick start](#-quick-start) · [Tests](#-run-the-tests) · [Configuration](#-configuration) · [Deploying](#-deploying-to-a-vps) · [License](#-license)
 
 > [!NOTE]
-> **Judges, human or AI, start here.** Then:
+> **Judges, human or AI, start here.** Watch the [demo video](https://youtu.be/4EE55BEoMHc), then read:
 > - [`VERIFY.md`](VERIFY.md): the main claims of this README, each with its code and a command or click that checks it, plus the CoinGecko endpoints, the Solana accounts, a code map, privacy and a glossary.
 > - [`AGENTS.md`](AGENTS.md), for AI reviewers: what looks unsafe, fake, wrong or duplicated but is deliberate.
 
@@ -43,10 +43,10 @@ Most people buy straight from the post, and the post shows none of these risks.
 | Risk | Evidence | Where XGlance shows it |
 |---|---|---|
 | **Copies** | 61 fake TRUMP and MELANIA tokens drew $4.8M in 24 hours ([Cointelegraph, Jan 2025](https://cointelegraph.com/news/fake-trump-melania-tokens-record-inflows)); over 10% of Pump.fun coins copy another outright ([arXiv, Sep 2026](https://arxiv.org/abs/2609.10246)). | **Real or copy**, against CoinGecko's listing |
-| **Pump and dump** | 98.6% of 7M+ Pump.fun tokens ended in a pump and dump or rug pull ([Solidus Labs, May 2025](https://www.soliduslabs.com/reports/solana-rug-pulls-pump-dumps-crypto-compliance)). | **Overview:** price at the post, now and at its peak |
+| **Pump and dump** | 98.6% of 7M+ Pump.fun tokens collapsed into worthless pump-and-dump schemes ([Solidus Labs, May 2025](https://www.soliduslabs.com/reports/solana-rug-pulls-pump-dumps-crypto-compliance)). | **Overview:** price at the post, now and at its peak |
 | **Vanishing liquidity** | About 94% of pump-and-dump pools were drained by their creator ([Chainalysis, Jan 2025](https://www.chainalysis.com/blog/crypto-market-manipulation-wash-trading-pump-and-dump-2025/)). | **Real liquidity** and **Pools**, with locks |
 | **Rug pulls** | 76,469 of 100,063 new tokens in the first half of 2025 were rug pulls, $151M+ lost ([SolRugDetector, arXiv, 2026](https://arxiv.org/abs/2603.24625)). | **Safety:** mint and freeze rights, lock, developer holdings |
-| **Concentrated supply** | Coordinated wallets held 36.5% of supply on average ([MemeTrans, arXiv, Feb 2026](https://arxiv.org/abs/2602.13480)); LIBRA insiders cashed out $107M ([The Block, Feb 2025](https://www.theblock.co/post/341206/argentinian-president-javier-milei-retracts-libra-endorsement-after-insiders-cash-out-107-million)). | **Holders:** count over time, top 10 share |
+| **Concentrated supply** | Coordinated wallets held 36.5% of supply on average ([MELT, arXiv, 2026](https://arxiv.org/abs/2602.13480)); LIBRA insiders cashed out $107M ([The Block, Feb 2025](https://www.theblock.co/post/341206/argentinian-president-javier-milei-retracts-libra-endorsement-after-insiders-cash-out-107-million)). | **Holders:** count over time, top 10 share |
 | **Fake trading** | At least 17% of Pump.fun trades were wash trades ([arXiv, Sep 2026](https://arxiv.org/abs/2609.10246)). | **Buyers:** unique buyers and sellers beside the dollars |
 | **Callers who sell** | Wallets tied to one influencer bought before 61% of their 534 calls, Bubblemaps alleges ([crypto.news, Nov 2026](https://crypto.news/bubblemaps-hidden-wallets-crypto-influencers/)); 80% of influencer-promoted memecoins lost 70% in a week ([CoinWire, Nov 2024](https://coinwire.com/76-percent-twitter-influencers-promote-dead-memecoins-study/)). | **Poster:** the author's wallets and their trades around the post |
 | **Most traders lose** | Only 0.4% of Pump.fun wallets made over $10K ([Decrypt, Jan 2025](https://decrypt.co/300403/pump-fun-traders-millionaires)); 86% of LIBRA traders lost money, $251M in all ([The Block, Feb 2025](https://www.theblock.co/post/342266/traders-of-solana-based-libra-memecoin-lost-251-million-nansen)). | **Traders:** who is winning on the token |
@@ -63,11 +63,11 @@ XGlance is an entry for the Consumer track of "Long Tail: Consumer Apps with Coi
 | Rule or criterion | How XGlance meets it | Where to check |
 |---|---|---|
 | Usefulness: someone new to crypto can use it without help | The check sits under the post being read and answers in plain words, such as "This is the real $TWO, the one CoinGecko lists as TwoStrangers". | [Try it as a judge](#-try-it-as-a-judge) |
-| CoinGecko data at work | 16 CoinGecko endpoints, 13 of them on-chain. | [How the CoinGecko API is used](VERIFY.md#-how-the-coingecko-api-is-used) |
+| CoinGecko data at work | 16 CoinGecko endpoints, 13 of them on-chain. | [How the CoinGecko API is used](#-how-the-coingecko-api-is-used) |
 | Works end to end, and a judge can run it from the README | The extension, API and website are live. `bash scripts/setup.sh --judge` installs Node.js and pnpm when they are missing, then builds the extension and website from a fresh clone, with no keys. | [Try it as a judge](#-try-it-as-a-judge) |
-| Solana integration | Solana token addresses, liquidity in SOL, USDC and USDT, and proofs of call as Solana Attestation Service attestations, checked in the browser. | [How Solana is used](VERIFY.md#-how-solana-is-used) |
+| Solana integration | Solana token addresses, liquidity in SOL, USDC and USDT, and proofs of call as Solana Attestation Service attestations, checked in the browser. | [How Solana is used](#-how-solana-is-used) |
 | `.env.example` with no real keys | Every key in [`apps/server/.env.example`](apps/server/.env.example) is empty. | [VERIFY.md](VERIFY.md#-verify-each-claim), claim 4 |
-| CoinGecko attribution | Every opened check ends with "Data provided by CoinGecko"; both website pages say "Data powered by CoinGecko". | [VERIFY.md](VERIFY.md#-verify-each-claim), claim 7 |
+| CoinGecko attribution | Every opened check ends with "Data provided by CoinGecko", the line under each post says "Source: CoinGecko", the dashboard credits it under its data, and both website pages say "Data powered by CoinGecko". | [VERIFY.md](VERIFY.md#-verify-each-claim), claim 7 |
 | Built during the hackathon | A new project, built locally during the hackathon before its first commit. The first proof of call, shown under [How it works](#-how-it-works), was saved from that local build on 12 December 2026; the repository's first commit is dated 13 December 2026. | `git log --reverse` |
 
 ## <img src="assets/icons/trophy.svg" width="18" height="18"> Try it as a judge
@@ -161,6 +161,26 @@ The extension has no account: it solves a short puzzle once and gets a 30-day pa
 | A saved call | After Verify on Solana |
 |---|---|
 | <img src="assets/images/proof-post.png" width="400" alt="A saved call on xglance.xyz/proofs: Ansem's post naming the $mihao token by its address, as it was saved, still on X, with its price at the post and now, and a Verify on Solana button."> | <img src="assets/images/proof-verified.png" width="400" alt="The same saved call after Verify on Solana: Genuine, saved on Dec 12 at 17:08 UTC, with all five checks passed against Solana devnet."> |
+
+## <img src="assets/icons/coins.svg" width="18" height="18"> How the CoinGecko API is used
+
+All token data comes from the CoinGecko API, and only the XGlance API calls it, so the key stays on the server. It uses 16 endpoints, 13 of them on-chain; answers are cached and shared by every user.
+
+- **Real or copy:** `/search`, `/coins/{id}` and `/onchain/search/pools`.
+- **Price at the post, now and at the peak:** `/onchain/networks/solana/tokens/{mint}/trades/range` and `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}`.
+- **Real liquidity, pools, buyers and sellers:** `/onchain/networks/solana/tokens/{mint}` and `/onchain/networks/solana/pools/multi/{pools}`.
+- **Safety, holders and traders:** `/onchain/networks/solana/tokens/{mint}/info`, `/top_holders`, `/holders_chart` and `/top_traders`.
+- **The poster's own wallets:** `/onchain/networks/solana/wallets/{wallet}/trades` and `/transfers`, and `/onchain/wallets/{wallet}/balances`.
+- **Proofs page and currencies:** `/onchain/simple/networks/solana/token_price/{mints}` and `/exchange_rates`.
+
+Every opened check, the toolbar dashboard and the line under each post credit CoinGecko. [VERIFY.md](VERIFY.md#-how-the-coingecko-api-is-used) maps each endpoint to what the check shows.
+
+## <img src="assets/icons/shield.svg" width="18" height="18"> How Solana is used
+
+- **Token addresses:** read from what X marks in the post, `$TICKER` tags and price cards, or from the post's text when X marks none.
+- **Real liquidity** counts only SOL, USDC and USDT, the assets a seller can actually take out. Mint and freeze authority, holders, traders, pools and trades are Solana on-chain data served by CoinGecko.
+- **Proof of call:** "Save on Solana" writes a [Solana Attestation Service](https://github.com/solana-foundation/solana-attestation-service) attestation on devnet with the fingerprint of the saved post, the token, the verdict and the price at the post. XGlance's API signs and pays, so users need no wallet.
+- **Verify on Solana:** the proofs page checks each saved call against Solana devnet in the visitor's browser, so nobody has to trust XGlance's server. The accounts are listed in [VERIFY.md](VERIFY.md#-how-solana-is-used).
 
 ## <img src="assets/icons/terminal.svg" width="18" height="18"> Quick start
 

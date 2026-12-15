@@ -75,11 +75,11 @@ git ls-files "*.env"
 > **Look for:** on the server, `referenceSide` takes only a pool's SOL, USDC or USDT side and `liquidityFacts` sums those as `referenceUsd`; in the extension, `FAKE_LIQUIDITY_RATIO` is 4 and `isFakeLiquidity` compares claimed with four times `referenceUsd`.<br>
 > **Check:** the Pools tab shows a "Real of claimed" gauge beside "Claimed", and "Real" on each pool's card.
 
-**7. Every opened check credits CoinGecko**
+**7. Every check credits CoinGecko**
 
-> **Code:** [`TokenCheckFull.tsx`](apps/extension/src/components/token-check/TokenCheckFull.tsx), [`Footer.tsx`](apps/web/src/components/Footer.tsx)<br>
-> **Look for:** "Data provided by" and CoinGecko's logo, linked to coingecko.com, at the foot of every opened check; "Data powered by CoinGecko" in the website's footer on both pages.<br>
-> **Check:** open any check, or scroll to the foot of [xglance.xyz](https://xglance.xyz).
+> **Code:** [`TokenCheckFull.tsx`](apps/extension/src/components/token-check/TokenCheckFull.tsx), [`TokenCheckLine.tsx`](apps/extension/src/components/token-check/TokenCheckLine.tsx), [`TodayTab.tsx`](apps/extension/src/components/popup/TodayTab.tsx), [`Footer.tsx`](apps/web/src/components/Footer.tsx)<br>
+> **Look for:** "Data provided by" and CoinGecko's logo, linked to coingecko.com, at the foot of every opened check and under the newest check in the toolbar dashboard; "Source: CoinGecko" on the line under each post; "Data powered by CoinGecko" in the website's footer on both pages.<br>
+> **Check:** open any check, look at the line under a post, open the toolbar dashboard, or scroll to the foot of [xglance.xyz](https://xglance.xyz).
 
 **8. Every saved call is public, and anyone can match it to its attestation on Solana**
 

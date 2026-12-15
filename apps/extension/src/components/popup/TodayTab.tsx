@@ -3,6 +3,7 @@ import { formatElapsed, formatPrice, percentChange, type Money } from '@xglance/
 import { xPostUrl } from '@xglance/shared/x-post';
 import { useEffect, useState } from 'preact/hooks';
 
+import { CoinGeckoLogo } from '@/components/CoinGeckoLogo';
 import { Delta } from '@/components/Delta';
 import { Icon, type IconName } from '@/components/Icon';
 import { PriceText } from '@/components/PriceText';
@@ -120,6 +121,12 @@ export function TodayTab({ history, stats, money }: { history: SeenCheck[]; stat
           </span>
         </span>
       </a>
+      <p class="today-source">
+        Data provided by
+        <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer" title="CoinGecko">
+          <CoinGeckoLogo height={14} />
+        </a>
+      </p>
     </div>
   );
 }

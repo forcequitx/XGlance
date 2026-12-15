@@ -44,9 +44,15 @@ export function TokenCheckLine({ check, onOpen, focusToggle }: { check: TokenChe
           <span class="xg-since">since post</span>
         </>
       )}
-      <button ref={button} type="button" class="xg-toggle" onClick={onOpen} aria-expanded="false" aria-label={`Open the ${BRAND} token check for $${check.token.symbol}`} title="Show details">
-        <Icon name="chevronDown" size={16} />
-      </button>
+      <span class="xg-line-end">
+        {/** CoinGecko's attribution guide asks for a visible credit next to its data; this is one of its text forms. */}
+        <a class="xg-line-source" href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">
+          Source: CoinGecko
+        </a>
+        <button ref={button} type="button" class="xg-toggle" onClick={onOpen} aria-expanded="false" aria-label={`Open the ${BRAND} token check for $${check.token.symbol}`} title="Show details">
+          <Icon name="chevronDown" size={16} />
+        </button>
+      </span>
     </div>
   );
 }
